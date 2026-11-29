@@ -116,6 +116,34 @@ test("a partial TLS response interrupted by peer shutdown is a resumable pull", 
   await assert.rejects(send("/denied"), (error: Error) => !interruptedPull(error));
 });
 
+test("cancelling a file chunk drains its bounded TLS reply and discards its data", async (t) => {
+  const client = await createIdentity(), server = await createIdentity();
+  const cancel = new AbortController();
+  const reason = Error("cancelled transfer");
+  let requests = 0;
+  let sentRemainder = false;
+  const listener = new ShareListener(server, [client.cert], false, async (req, res) => {
+    await readJSON(req);
+    requests++;
+    if (req.url !== "/vault/part") return json(res, { online: true });
+    res.writeHead(200, { "content-type": "application/json" });
+    res.write('{"data":"');
+    cancel.abort(reason);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    sentRemainder = true;
+    res.end('discard"}');
+  });
+  const endpoint = await listener.listen("127.0.0.1");
+  t.after(() => listener.close());
+  const send = (route: string, signal?: AbortSignal) =>
+    shareRequest(client, endpoint, server.cert, route, Buffer.from("{}"), signal);
+  await assert.rejects(send("/vault/part", cancel.signal), reason);
+  assert.ok(sentRemainder);
+  await assert.rejects(send("/vault/part", cancel.signal), reason);
+  assert.deepEqual(await send("/hello"), { online: true });
+  assert.equal(requests, 2);
+});
+
 test("return-channel timeouts and disconnects are distinct from a rejected peer request", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const channel = new ReturnChannel();

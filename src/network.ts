@@ -223,6 +223,7 @@ export async function shareRequest(
 ): Promise<unknown> {
   validateEndpoint(endpoint);
   validateCertificate(cert);
+  signal?.throwIfAborted();
   const expires = Date.now() + (binary ? 120000 : 30000);
   let retryHandshake = false;
   const attempt = () => new Promise<unknown>((resolve, reject) => {
@@ -240,7 +241,10 @@ export async function shareRequest(
         rejectUnauthorized: true,
         minVersion: "TLSv1.3",
         maxVersion: "TLSv1.3",
-        signal,
+        // The Electron TLS socket can still deliver a buffered record after
+        // destroy(). Drain the one bounded file chunk already requested and
+        // check cancellation before returning it. The request deadline stays active.
+        signal: route === "/vault/part" ? undefined : signal,
         checkServerIdentity: (_, peer) =>
           peer.raw && fingerprint(peer.raw) === fingerprint(cert)
             ? undefined
@@ -261,6 +265,7 @@ export async function shareRequest(
               : route.startsWith("/vault/") ? 8 * 1024 ** 2
               : 32768;
           const value = await readJSON(response, limit);
+          signal?.throwIfAborted();
           if (response.statusCode !== 200)
             throw new Error("상대 기기가 요청을 거절했습니다.");
           resolve(value);
