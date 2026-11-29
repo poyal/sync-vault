@@ -1,5 +1,6 @@
 import { History } from "../src/history";
 import { Shelf } from "../src/shelf";
+import { interruptedPull } from "../src/vault";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -99,6 +100,22 @@ test("a TLS protocol error retries once before the handshake, with the same auth
   }
   assert.equal(delivered, 1);
 });
+test("a partial TLS response interrupted by peer shutdown is a resumable pull", async (t) => {
+  const client = await createIdentity(), server = await createIdentity();
+  const listener = new ShareListener(server, [client.cert], false, async (req, res) => {
+    await readJSON(req);
+    if (req.url === "/denied") return json(res, {}, 403);
+    res.writeHead(200, { "content-type": "application/json", "content-length": 128 });
+    res.write('{"data":"', () => res.destroy());
+  });
+  const endpoint = await listener.listen("127.0.0.1");
+  t.after(() => listener.close());
+  const send = (route: string) => shareRequest(client, endpoint, server.cert, route, Buffer.from("{}"));
+  await assert.rejects(send("/vault/part"), (error: NodeJS.ErrnoException) =>
+    error.code === "ECONNRESET" && interruptedPull(error));
+  await assert.rejects(send("/denied"), (error: Error) => !interruptedPull(error));
+});
+
 test("return-channel timeouts and disconnects are distinct from a rejected peer request", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const channel = new ReturnChannel();

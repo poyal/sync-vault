@@ -14,6 +14,12 @@ import { inside } from "./shelf";
 const token = z.string().min(1).max(18000),
   integer = z.number().int().nonnegative().safe();
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+export function interruptedPull(error: unknown) {
+  const code = (error as NodeJS.ErrnoException | null)?.code;
+  return code === "ECONNRESET" || code === "ERR_STREAM_PREMATURE_CLOSE" ||
+    error instanceof ReturnChannelInterrupted ||
+    /ECONN|ETIMEDOUT|EPIPE|ENET|시간 초과|오프라인|잠겼|공유 상태가 변경|전송을 다시 준비|socket/i.test(msg(error));
+}
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const rowSchema = z.object({
   id: token,
@@ -281,12 +287,7 @@ export class Vault {
             AbortSignal.timeout(1500),
           ).catch(() => {});
           if (p.state === "취소") return;
-          const transient =
-            ctl.signal.aborted ||
-            e instanceof ReturnChannelInterrupted ||
-            /ECONN|ETIMEDOUT|EPIPE|ENET|시간 초과|오프라인|잠겼|공유 상태가 변경|전송을 다시 준비|socket/i.test(
-              msg(e),
-            );
+          const transient = ctl.signal.aborted || interruptedPull(e);
           p.state = transient ? "재연결 대기" : "오류";
           p.error =
             (e as NodeJS.ErrnoException).code === "ENOSPC"
