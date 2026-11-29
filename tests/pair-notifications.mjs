@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { expect } from "@playwright/test";
-import { launch, cleanup, wait } from "./desktop-peers.mjs";
+import { launch, cleanup, wait, receivedEntries } from "./desktop-peers.mjs";
 
 try {
   const host = await launch("알림 수신");
@@ -148,7 +148,7 @@ try {
     assert.equal(await fs.readFile(file, "utf8"), [one, two][i].local.id);
   }
   assert.deepEqual(
-    (await fs.readdir(owner.settings.receive)).sort(),
+    await receivedEntries(owner),
     ["회의록 (1).txt", name].sort(),
   );
   await fs.writeFile(path.join(one.shelf, "첫 기기 전용.txt"), "A");

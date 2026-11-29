@@ -6,7 +6,7 @@ import { once } from "node:events";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { expect } from "@playwright/test";
-import { approve, cleanup, launch } from "./desktop-peers.mjs";
+import { approve, cleanup, launch, receivedEntries } from "./desktop-peers.mjs";
 import { closeApp } from "./quit.mjs";
 
 async function digest(file) {
@@ -35,7 +35,8 @@ try {
   );
   await receiver.page.locator('aside [data-page="home"]').click();
   await expect(deviceCard().locator(".presence")).toHaveText("온라인");
-  const dest = (await receiver.state()).settings.receive;
+  const destination = await receiver.state();
+  const dest = destination.settings.receive;
   const documents = "최종 저장",
     saved = path.join(dest, documents);
   const names = Array.from(
@@ -73,7 +74,7 @@ try {
       )
       .toBe(true);
   const act = (id, op) => receiver.call("job", { id, op });
-  const rootFiles = async () => (await fs.readdir(dest)).sort();
+  const rootFiles = () => receivedEntries(destination);
   const { pid, profile } = await receiver.app.evaluate(({ app }) => ({
     pid: process.pid,
     profile: app.getPath("userData"),

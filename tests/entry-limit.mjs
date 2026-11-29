@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { expect } from "@playwright/test";
-import { approve, cleanup, launch } from "./desktop-peers.mjs";
+import { approve, cleanup, launch, receivedEntries } from "./desktop-peers.mjs";
 
 const folder = "항목 한도";
 const names = Array.from(
@@ -79,7 +79,7 @@ try {
   const card = receiver.page.locator('#jobs [data-job="' + denied + '"]');
   await expect(card).toContainText("8,000개까지", { timeout: 180000 });
   await expect(card).toContainText("나눠 선택");
-  assert.deepEqual(await fs.readdir(dest), [folder]);
+  assert.deepEqual(await receivedEntries(await receiver.state()), [folder]);
   const individual = await pull(page.rows.at(-1));
   await expect
     .poll(

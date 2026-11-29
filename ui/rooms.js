@@ -184,7 +184,8 @@ function fileRow(r, mine) {
   </article>`;
 }
 function folderTools(mine) {
-  const trail = ["SyncVault", ...crumbs.map(c => c.name)].map((name, depth) => {
+  const rootName = mine ? model.shelf.split(/[\\/]/).pop() : "공유 폴더";
+  const trail = [rootName, ...crumbs.map(c => c.name)].map((name, depth) => {
     const title = esc(name);
     const part = depth === crumbs.length
       ? `<span aria-current="location" title="${title}">${title}</span>`
@@ -255,7 +256,7 @@ function drawRoom() {
     const headers = `<div class="file-columns" aria-hidden="true"><span>이름</span><span>종류</span><span class="file-modified">수정한 날짜</span><span class="file-size">크기</span></div>`;
     contents = records.length
       ? `<div class="file-list ${folderView}${mine ? "" : " remote"}">${folderView === "list" ? headers : ""}${records.map(r => fileRow(r, mine)).join("")}</div>`
-      : roomEmpty("folder", "이 폴더는 비어 있습니다.", mine && !crumbs.length ? "공유할 파일을 다운로드의 SyncVault 폴더에 넣어 주세요." : "");
+      : roomEmpty("folder", "이 폴더는 비어 있습니다.", mine && !crumbs.length ? "공유 폴더 위치 열기를 눌러 공유할 파일을 넣어 주세요." : "");
     if (nextPage !== null) contents += '<div class="load-more">' + button("더 보기", "more") + "</div>";
     summary = icon("folder") + `<span>${records.length}개 항목${nextPage !== null ? " 표시 중" : ""}</span>`;
   } else {

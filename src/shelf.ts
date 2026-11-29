@@ -32,10 +32,34 @@ export class Shelf {
   constructor(
     readonly root: string,
     private key: Buffer,
+    private downloads?: string,
   ) {}
+  checkReceive(receive: string) {
+    const destination = receive.normalize("NFC").toLowerCase();
+    const shared = this.root.normalize("NFC").toLowerCase();
+    const isDownloads = this.downloads &&
+      !path.relative(this.downloads.normalize("NFC").toLowerCase(), destination) &&
+      !path.relative(destination, path.dirname(shared));
+    if (inside(shared, destination) || (!isDownloads && inside(destination, shared)))
+      throw Error("공유 폴더와 다른 수신 위치를 선택하세요.");
+  }
+  async migrateFrom(previous: string, receive: string) {
+    this.checkReceive(receive);
+    const old = await fs.lstat(previous).catch((e) => {
+      if (e.code !== "ENOENT") throw e;
+    });
+    if (!old?.isDirectory() || inside(previous, receive)) return "";
+    const resolved = await fs.realpath(previous);
+    if (path.relative(previous.normalize("NFC"), resolved.normalize("NFC"))) return "";
+    const current = await fs.lstat(this.root).catch((e) => {
+      if (e.code !== "ENOENT") throw e;
+    });
+    if (current) return `기존 공유 폴더 ${previous}의 자료는 그대로 있습니다. 계속 공유할 자료를 ${this.root}에 옮겨 주세요.`;
+    await fs.rename(previous, this.root);
+    return "";
+  }
   async init(receive?: string) {
-    if (receive && (inside(this.root, receive) || inside(receive, this.root)))
-      throw Error("설정에서 공유 폴더와 다른 수신 위치를 선택하세요.");
+    if (receive) this.checkReceive(receive);
     await fs.mkdir(this.root, { recursive: true, mode: 0o700 });
     await this.check(this.root);
   }

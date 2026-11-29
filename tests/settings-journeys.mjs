@@ -8,7 +8,7 @@ try {
   const device = await launch("Settings");
   const shelf = (await device.state()).shelf;
   const product = await device.app.evaluate(({ app }) => app.getName());
-  const shareName = product === "Sync Vault Dev" ? "SyncVaultDev" : "SyncVault";
+  const shareName = product === "Sync Vault Dev" ? "SyncVaultDev_shared" : "SyncVault_shared";
   assert.equal(shelf, path.join(device.profile, "Downloads", shareName));
   assert.ok((await fs.stat(shelf)).isDirectory());
   await device.app.evaluate(({ shell }) => {
@@ -28,6 +28,7 @@ try {
     shelf,
   );
   const originalDestination = (await device.state()).settings.receive;
+  if (product === "Sync Vault") assert.equal(originalDestination, path.dirname(shelf));
   await device.page.locator('aside [data-page="settings"]').click();
   const choose = async (directory) => {
     await device.app.evaluate(({ dialog }, chosen) => {
@@ -68,6 +69,22 @@ try {
   await device.call("settings", { historyLimit: 17 });
   await device.call("defaults");
   assert.equal((await device.state()).settings.historyLimit, 10);
+  assert.equal((await device.state()).settings.receive, originalDestination);
+  if (product === "Sync Vault") {
+    // A received folder with the reserved name stays private even if the user
+    // removed the local share while this app was running.
+    const peerState = await peer.state();
+    const duplicate = path.join(peerState.shelf, shareName);
+    await fs.mkdir(duplicate);
+    await fs.writeFile(path.join(duplicate, name), "받은 문서");
+    const entry = (await device.call("vault-list", { peer: peerState.local.id })).rows.find(r => r.name === shareName);
+    await fs.rmdir(shelf);
+    await device.call("vault-get", { peer: peerState.local.id, id: entry.id, name: entry.name });
+    await job(device, shareName, "완료");
+    assert.equal(await fs.readFile(path.join(originalDestination, shareName + " (1)", name), "utf8"), "받은 문서");
+    await assert.rejects(fs.stat(shelf), { code: "ENOENT" });
+    await fs.mkdir(shelf);
+  }
   const inbox = path.join(base, "receive");
   const received = path.join(inbox, name);
   await device.call("settings", {

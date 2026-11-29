@@ -24,7 +24,7 @@ import { Receiver } from "./files";
 import { releasesPage } from "./github-release";
 import { Updater, showUpdatedWindow } from "./update";
 import { History } from "./history";
-import { Shelf, inside } from "./shelf";
+import { Shelf } from "./shelf";
 import { Vault } from "./vault";
 import { development, product } from "./channel";
 const loginFlag = "--sync-vault-login";
@@ -390,21 +390,30 @@ async function initialize() {
       if (thumb.length <= 24000) return thumb.toString("base64");
     },
   );
-  const shareRoot = path.join(downloads, development ? "SyncVaultDev" : "SyncVault");
+  const oldShareName = development ? "SyncVaultDev" : "SyncVault";
+  const oldShareRoot = path.join(downloads, oldShareName);
+  const shareRoot = path.join(downloads, oldShareName + "_shared");
+  const migrating = store.state.downloadLayoutVersion === 1;
   const receive = store.state.settings.receive;
-  let shelf = new Shelf(shareRoot, vaultKey);
+  let shelf = new Shelf(shareRoot, vaultKey, downloads);
   await history.init();
   try {
+    if (migrating) {
+      const message = await shelf.migrateFrom(oldShareRoot, receive);
+      if (message) notice = message;
+    }
     await shelf.init(receive);
+    store.state.downloadLayoutVersion = 2;
   } catch (e) {
     // Keep the previous shelf available when the Downloads location is unavailable or in use.
     const previous = path.join(
       qaProfile ? home : app.getPath("home"), product, "공유",
     );
-    shelf = new Shelf(previous, vaultKey);
+    shelf = new Shelf(previous, vaultKey, downloads);
     await shelf.init(receive);
     notice = `공유 폴더로 ${previous} 경로를 사용합니다. ${shareRoot} 경로를 사용할 수 없습니다. ${msg(e)}`;
   }
+  if (migrating) store.save();
   clips = new Clips(
     tool,
     store,
@@ -429,6 +438,7 @@ async function initialize() {
       !clips.locked &&
       store.state.peers.some((p) => p.id === id) &&
       !lan.online.get(id)?.locked,
+    store.state.downloadLayoutVersion === 1 ? [shareRoot, shelf.root, oldShareRoot] : [shareRoot, shelf.root],
   );
   vault = new Vault(store, lan, shelf, history, clips, rx, change, (peer) => {
     if (win && !win.isDestroyed() && !win.webContents.isCrashed())
@@ -762,12 +772,9 @@ async function command(action: string, v: any): Promise<any> {
       proposed = settingsSchema.parse({ ...old, ...v });
     if (development) proposed.updates = false;
     if (proposed.receive !== old.receive) {
-      if (
-        inside(vault.shelf.root, proposed.receive) ||
-        inside(proposed.receive, vault.shelf.root)
-      )
-        throw Error("공유 폴더와 다른 수신 위치를 선택하세요.");
+      vault.shelf.checkReceive(proposed.receive);
       proposed.receive = writable(proposed.receive);
+      vault.shelf.checkReceive(proposed.receive);
     }
     if (old.paused !== proposed.paused) await clips.resetBaseline();
     if (proposed.login !== old.login) {

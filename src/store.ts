@@ -30,7 +30,7 @@ export function defaults(downloads: string): Settings {
   return {
     name: os.hostname().slice(0, 60) || "내 컴퓨터",
     adapter: "",
-    receive: path.join(downloads, product),
+    receive: development ? path.join(downloads, product) : downloads,
     paused: true,
     text: true,
     image: true,
@@ -45,6 +45,8 @@ export function defaults(downloads: string): Settings {
 }
 export interface State {
   version: 1;
+  // 1 has migrated the receive preference; 2 has also initialized the renamed share.
+  downloadLayoutVersion?: 1 | 2;
   observed?: number;
   settings: Settings;
   receiveVolume?: string;
@@ -69,6 +71,7 @@ export class Store {
     this.file = path.join(home, "state.json");
     this.state = {
       version: 1,
+      downloadLayoutVersion: 2,
       settings: defaults(downloads),
       sealed: "",
       peers: [],
@@ -86,6 +89,13 @@ export class Store {
         // Older profiles may still name a LAN distribution folder.
         if (data.settings) delete data.settings.releaseFolder;
         data.settings = settingsSchema.parse(data.settings);
+        if (!data.downloadLayoutVersion) {
+          if (!development && !path.relative(path.join(downloads, product), data.settings.receive)) {
+            data.settings.receive = downloads;
+            delete data.receiveVolume;
+          }
+          data.downloadLayoutVersion = 1;
+        }
         data.updateCheck ??= 0;
         data.pulls ??= [];
         for (const p of data.pulls as Pull[]) {

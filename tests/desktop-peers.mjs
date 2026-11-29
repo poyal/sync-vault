@@ -164,3 +164,9 @@ export {
   stopApps,
   cleanup,
 };
+
+// The user's Downloads folder also contains the local share in the stable app.
+export async function receivedEntries({ settings, shelf }) {
+  const names = await fs.readdir(settings.receive);
+  return names.filter(name => path.join(settings.receive, name) !== shelf).sort();
+}

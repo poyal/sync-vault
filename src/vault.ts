@@ -9,7 +9,6 @@ import type { Store } from "./store";
 import type { Pull, Entry } from "./types";
 import { ReturnChannelInterrupted } from "./return-channel";
 import type { Clips } from "./clipboard";
-import { inside } from "./shelf";
 
 const token = z.string().min(1).max(18000),
   integer = z.number().int().nonnegative().safe();
@@ -359,11 +358,7 @@ export class Vault {
       JSON.stringify(existing.offer.entries) !== JSON.stringify(offer.entries)
     )
       throw Error("원본이 변경되었습니다. 목록을 새로고침하세요.");
-    if (
-      inside(this.shelf.root, this.store.state.settings.receive) ||
-      inside(this.store.state.settings.receive, this.shelf.root)
-    )
-      throw Error("공유 폴더와 다른 수신 위치를 선택하세요.");
+    this.shelf.checkReceive(existing?.root ?? this.store.state.settings.receive);
     try {
       await this.receiver.offer(p.peer, offer, true);
     } catch (e) {

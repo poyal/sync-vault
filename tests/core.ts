@@ -662,6 +662,44 @@ test("migration preserves identity, registrations, received files and destinatio
   assert.deepEqual(current.pulls, []);
 });
 
+test("download layout upgrades the old defaults once and preserves both folders on a name collision", async (t) => {
+  const home = await tmp(t);
+  const downloads = path.join(home, "Downloads");
+  const old = path.join(downloads, "SyncVault");
+  const root = path.join(downloads, "SyncVault_shared");
+  const oldInbox = path.join(downloads, "Sync Vault");
+  const profile = path.join(home, "profile");
+  const store = new Store(profile, downloads);
+  assert.equal(store.state.settings.receive, downloads);
+  await fs.mkdir(old, { recursive: true });
+  await fs.mkdir(oldInbox);
+  await fs.writeFile(path.join(oldInbox, "saved.txt"), "received");
+  await fs.writeFile(path.join(old, "memo.txt"), "shared");
+  delete store.state.downloadLayoutVersion;
+  store.state.settings.receive = oldInbox;
+  store.state.receiveVolume = "former volume";
+  store.save();
+  const updated = new Store(profile, downloads);
+  assert.equal(updated.state.downloadLayoutVersion, 1);
+  assert.equal(updated.state.settings.receive, downloads);
+  assert.equal(updated.state.receiveVolume, undefined);
+  const shelf = new Shelf(root, Buffer.alloc(32), downloads);
+  assert.equal(await shelf.migrateFrom(old, downloads), "");
+  await shelf.init(downloads);
+  assert.deepEqual((await shelf.list()).rows.map(r => r.name), ["memo.txt"]);
+  assert.equal(await fs.readFile(path.join(oldInbox, "saved.txt"), "utf8"), "received");
+  await assert.rejects(fs.stat(old), { code: "ENOENT" });
+  await fs.mkdir(old);
+  await fs.writeFile(path.join(old, "memo.txt"), "other");
+  assert.match(await shelf.migrateFrom(old, downloads), /그대로/);
+  assert.equal(await fs.readFile(path.join(old, "memo.txt"), "utf8"), "other");
+  assert.equal(await fs.readFile(path.join(root, "memo.txt"), "utf8"), "shared");
+  updated.state.downloadLayoutVersion = 2;
+  updated.state.settings.receive = oldInbox;
+  updated.save();
+  assert.equal(new Store(profile, downloads).state.settings.receive, oldInbox);
+});
+
 test("older partially published pulls resume local saving; queued and terminal jobs keep their state", async (t) => {
   const home = await tmp(t);
   const store = new Store(home, home);

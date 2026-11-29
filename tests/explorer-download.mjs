@@ -5,7 +5,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { expect } from "@playwright/test";
-import { approve, cleanup, launch } from "./desktop-peers.mjs";
+import { approve, cleanup, launch, receivedEntries } from "./desktop-peers.mjs";
 
 const reportDir = process.env.SYNC_VAULT_QA_REPORT;
 const count = 1200;
@@ -49,7 +49,8 @@ try {
   const sourceState = await sender.state();
   const root = sourceState.shelf;
   const source = path.join(root, collection);
-  const dest = (await receiver.state()).settings.receive;
+  const destination = await receiver.state();
+  const dest = destination.settings.receive;
   await fs.mkdir(source);
   await batch(names.slice(0, -1), (name) =>
     fs.writeFile(
@@ -188,7 +189,7 @@ try {
   report.narrowTransfer = await widths();
   await cancel.click();
   await expect(card(last).locator(".badge")).toContainText("취소");
-  await expect.poll(async () => await fs.readdir(dest)).toEqual([]);
+  await expect.poll(() => receivedEntries(destination)).toEqual([]);
   passed("마지막 페이지의 96 MiB 파일 수신 중 취소, 최종 파일·임시 폴더 정리");
   await goRoot();
   const startedFolder = performance.now();
@@ -232,7 +233,7 @@ try {
   await batch(queueNames, async (name) =>
     assert.equal(await digest(path.join(dest, name)), report.largeSHA256),
   );
-  const rootNames = (await fs.readdir(dest)).sort();
+  const rootNames = await receivedEntries(destination);
   assert.deepEqual(rootNames, [collection, ...queueNames].sort());
   const final = await receiver.state();
   for (const j of final.jobs.filter((j) => j.state === "완료")) {

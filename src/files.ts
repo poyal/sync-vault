@@ -302,7 +302,11 @@ export class Receiver {
     private store: Store,
     private onFiles: (stamp: Stamp, files: string[]) => Promise<void>,
     private allowed: (peer: string, stamp?: Stamp) => boolean,
-  ) {}
+    sharedFolders: string[] = [],
+  ) {
+    this.sharedFolders = new Set(sharedFolders.map(folder => folder.normalize("NFC").toLowerCase()));
+  }
+  private readonly sharedFolders: Set<string>;
   async offer(peer: string, raw: unknown, requested = false) {
     const offer = validateOffer(raw),
       state = this.store.state;
@@ -503,6 +507,8 @@ export class Receiver {
           )
             continue;
           const target = path.join(parent, leaf);
+          // Keep the share name reserved even if its folder was removed while running.
+          if (this.sharedFolders.has(target.normalize("NFC").toLowerCase())) continue;
           try {
             if (e.dir) await fs.mkdir(target, { mode: 0o700 });
             else {

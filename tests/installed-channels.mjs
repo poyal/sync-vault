@@ -15,7 +15,7 @@ try {
   assert.equal(await dev.app.evaluate(({ app }) => app.getName()), "Sync Vault Dev");
   assert.ok(before.local.id && devState.local.id);
   assert.notEqual(before.local.id, devState.local.id);
-  assert.equal(path.basename(before.settings.receive), "Sync Vault");
+  assert.equal(before.settings.receive, path.join(stable.profile, "Downloads"));
   assert.equal(path.basename(devState.settings.receive), "Sync Vault Dev");
   assert.equal(devState.settings.paused, true);
   assert.equal(devState.settings.updates, false);
