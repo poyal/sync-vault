@@ -15,7 +15,7 @@
 | Windows 11 · Intel 또는 AMD x64 | [Windows 설치 파일 (.exe)](https://github.com/poyal/sync-vault/releases/download/v0.2.6/SyncVault-0.2.6-win-x64.exe) | EXE를 실행해 설치 위치를 선택하고 **Sync Vault**를 엽니다. |
 | macOS 14 이상 · Apple Silicon(M 시리즈) | [Mac 설치 파일 (.dmg)](https://github.com/poyal/sync-vault/releases/download/v0.2.6/SyncVault-0.2.6-mac-arm64.dmg) | DMG를 열고 **Sync Vault**를 **응용 프로그램** 폴더로 옮깁니다. Finder에서 설치 디스크를 추출한 뒤 응용 프로그램에서 실행합니다. |
 
-처음 실행할 때 Windows는 확인되지 않은 게시자를, Mac은 확인되지 않은 개발자를 표시할 수 있습니다. GitHub 릴리즈의 **Assets**에서 파일 이름과 SHA-256을 확인할 수 있습니다. [0.2.6 릴리즈](https://github.com/poyal/sync-vault/releases/tag/v0.2.6)
+처음 실행할 때 Windows는 확인되지 않은 게시자를, Mac은 확인되지 않은 개발자를 표시할 수 있습니다. 파일 이름과 SHA-256은 릴리즈 노트에서 확인할 수 있습니다. [0.2.6 릴리즈](https://github.com/poyal/sync-vault/releases/tag/v0.2.6)
 
 <a id="pairing"></a>
 
@@ -107,9 +107,9 @@
 
 각 컴퓨터에서 **설정 → 앱 정보 · 업데이트 → 지금 확인**을 누릅니다. 새 버전이 있으면 **변경 내역 보기**로 내용을 읽고 **다운로드**를 누르세요. 파일을 주고받고 있다면 **전송 완료 후 설치**, 바로 업데이트하려면 **지금 재시작**을 선택합니다.
 
-| 0.2.5 업데이트를 발견했을 때 | 다운로드를 마쳤을 때 |
+| 0.2.6 업데이트를 발견했을 때 | 다운로드를 마쳤을 때 |
 | --- | --- |
-| [![0.2.4에서 0.2.5 업데이트를 확인한 화면](docs/assets/update-available.png)](docs/assets/update-available.png) | [![전송 완료 후 설치 또는 지금 재시작을 선택하는 화면](docs/assets/update-ready.png)](docs/assets/update-ready.png) |
+| [![0.2.5에서 0.2.6 업데이트를 확인한 화면](docs/assets/update-available.png)](docs/assets/update-available.png) | [![전송 완료 후 설치 또는 지금 재시작을 선택하는 화면](docs/assets/update-ready.png)](docs/assets/update-ready.png) |
 
 - **자동 확인**은 **설정 → 업데이트**에서 켜거나 끕니다. 새로 설치하면 앱 시작 시와 1시간마다 확인하며, 간격을 1~24시간으로 바꿀 수 있습니다. 0.2.1에서 올린 기기는 기존 설정과 24시간 간격을 이어받습니다.
 - **설치 파일 다운로드**가 표시되면 현재 기기용 EXE 또는 DMG를 받은 뒤 트레이나 메뉴 막대에서 앱을 **종료**하고 설치하세요. 0.1.1 사용자는 새 정식 설치본으로 한 번 직접 교체하면 됩니다.

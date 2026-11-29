@@ -16,7 +16,7 @@
 
 | 버전 | 사용자 문서 | 검증 결과 |
 | --- | --- | --- |
-| 0.2.6 | [설치와 사용](../README.md) | [설치 파일과 변경 내역](https://github.com/poyal/sync-vault/releases/tag/v0.2.6) |
+| 0.2.6 | [설치와 사용](../README.md) | [수신·공유 폴더 이전, 양방향 5 GiB 이어받기와 설치본 업데이트](verification/release-0.2.6.md) |
 | 0.2.5 | [배포 당시 README](https://github.com/poyal/sync-vault/blob/v0.2.5/README.md) | [양방향 5 GiB 이어받기, 8,000개 항목 수신, 업데이트와 설치 파일 해시](verification/release-0.2.5.md) |
 | 0.2.4 | [배포 당시 README](https://github.com/poyal/sync-vault/blob/v0.2.4/README.md) | [공유 폴더 생성, 설정 저장과 설치본 시험](verification/release-0.2.4.md) |
 | 0.2.3 | [배포 당시 README](https://github.com/poyal/sync-vault/blob/v0.2.3/README.md) | [Windows·Mac 간 전송, 설치와 업데이트](verification/release-0.2.3.md) |
