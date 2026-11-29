@@ -93,6 +93,18 @@ function Open-TrayMenu {
   if ($owner -and $owner.Current.NativeWindowHandle) {
     [void][VaultTrayMouse]::SetForegroundWindow([IntPtr]::new($owner.Current.NativeWindowHandle))
   }
+  # Some Windows 11 overflow panels expose the panel itself for pointer hit
+  # testing. Open the OS context menu from the uniquely identified icon instead.
+  try {
+    $icons[0].SetFocus()
+    $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+    if ($focused -and [System.Windows.Automation.Automation]::Compare($focused, $icons[0])) {
+      [System.Windows.Forms.SendKeys]::SendWait('+{F10}')
+      return
+    }
+  } catch [System.InvalidOperationException] {
+    # A non-focusable shell element can still support a verified pointer click.
+  }
   Click-Element $icons[0] $true
 }
 try {

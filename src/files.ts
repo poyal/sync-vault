@@ -16,6 +16,7 @@ import {
 import { stampSchema } from "./content";
 export const chunkSize = 4 * 1024 ** 2;
 const maxEntries = 8000;
+export const entryLimitMessage = "한 번에 가져올 수 있는 항목은 폴더를 포함해 8,000개까지입니다. 하위 폴더나 파일을 나눠 선택하세요.";
 export const safeName = (s: string) =>
   s.length > 0 &&
   s.length <= 180 &&
@@ -74,7 +75,7 @@ export async function inventory(paths: string[], check?: (file: string) => Promi
   const entries: Source[] = [];
   async function add(source: string, name: string) {
     if (entries.length >= maxEntries)
-      throw Error("한 작업에는 8,000개까지 넣을 수 있습니다.");
+      throw Error(entryLimitMessage);
     if (check) await check(source);
     const s = await fs.lstat(source);
     if (s.isSymbolicLink() || (!s.isDirectory() && !s.isFile()))
@@ -468,7 +469,7 @@ export class Receiver {
       return { offset: offset + body.length };
     });
   }
-  async finish(peer: string, id: string) {
+  async finish(peer: string, id: string, onSaved?: () => void) {
     return this.locked(id, async () => {
       const j = this.get(peer, id);
       if (j.state === "완료") return {};
@@ -528,6 +529,7 @@ export class Receiver {
               writable: true,
             });
             this.store.save();
+            onSaved?.();
             break;
           } catch (err) {
             if ((err as any).code !== "EEXIST" || n >= 9999) throw err;

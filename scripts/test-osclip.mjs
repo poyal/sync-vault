@@ -55,15 +55,24 @@ const env = {
   SYNC_VAULT_QA_HOME: home,
 };
 delete env.ELECTRON_RUN_AS_NODE;
-const r = spawnSync(
-  path.join(dir, "station.exe"),
-  [id, createRequire(import.meta.url)("electron"), script],
-  { env, stdio: "inherit", windowsHide: true },
-);
-if (r.status !== 0)
-  throw Error(
-    fs.existsSync(path.join(home, "error.txt"))
-      ? fs.readFileSync(path.join(home, "error.txt"), "utf8")
-      : "isolated Electron exit " + r.status,
+try {
+  const r = spawnSync(
+    path.join(dir, "station.exe"),
+    [id, createRequire(import.meta.url)("electron"), script],
+    { env, stdio: "inherit", windowsHide: true },
   );
-console.log(fs.readFileSync(path.join(home, "result.json"), "utf8"));
+  if (r.status !== 0)
+    throw Error(
+      fs.existsSync(path.join(home, "error.txt"))
+        ? fs.readFileSync(path.join(home, "error.txt"), "utf8")
+        : "isolated Electron exit " + r.status,
+    );
+  const result = fs.readFileSync(path.join(home, "result.json"), "utf8");
+  if (process.env.SYNC_VAULT_QA_REPORT) {
+    fs.mkdirSync(process.env.SYNC_VAULT_QA_REPORT, { recursive: true });
+    fs.writeFileSync(path.join(process.env.SYNC_VAULT_QA_REPORT, "results.json"), result);
+  }
+  console.log(result);
+} finally {
+  if (process.env.SYNC_VAULT_QA_REPORT) fs.rmSync(home, {recursive: true, force: true, maxRetries: 6, retryDelay: 150});
+}

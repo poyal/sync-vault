@@ -26,6 +26,7 @@ const rowSchema = z.object({
   name: z.string().max(180),
   dir: z.boolean(),
   size: integer,
+  modified: z.number().int().min(-8640000000000000).max(8640000000000000).optional(),
 });
 const listSchema = z.object({
   rows: rowSchema.array().max(60),
@@ -68,7 +69,7 @@ export class Vault {
   ) {
     lan.onPeerLock = (id) => this.invalidate(id);
   }
-  check(peer: string) {
+  check(peer: string, localSave = false) {
     if (this.clips.locked) throw Error("이 기기의 화면이 잠겼습니다.");
     if (peer === this.lan.id) return;
     if (
@@ -76,10 +77,11 @@ export class Vault {
       !this.store.state.peers.some((p) => p.id === peer)
     )
       throw Error("등록이 해제된 기기입니다.");
-    if (!this.lan.available(peer)) throw Error("상대 기기가 오프라인입니다.");
     const info = this.lan.online.get(peer);
+    if (info?.locked) throw Error("상대 기기의 화면이 잠겼습니다.");
+    if (localSave) return;
+    if (!this.lan.available(peer)) throw Error("상대 기기가 오프라인입니다.");
     if (!info?.features.includes("vault")) throw Error("상대 앱 업데이트 필요");
-    if (info.locked) throw Error("상대 기기의 화면이 잠겼습니다.");
   }
   invalidate(peer?: string) {
     if (peer) this.peerEpoch.set(peer, (this.peerEpoch.get(peer) || 0) + 1);
@@ -100,7 +102,7 @@ export class Vault {
           .catch(() => {});
       for (const p of this.store.state.pulls)
         if (p.peer === peer && p.state !== "완료")
-          await this.action(p.id, "cancel");
+          await this.cancel(p);
       this.lan.forget(peer);
     } finally {
       this.revoking.delete(peer);
@@ -241,34 +243,40 @@ export class Vault {
     this.pump();
     return p.id;
   }
+  private async cancel(p: Pull) {
+    p.state = "취소";
+    this.active.get(p.id)?.abort();
+    await this.receiver.cancel(p.peer, p.id).catch(() => {});
+    this.store.save();
+    this.changed();
+  }
   async action(id: string, op: string) {
     const p = this.store.state.pulls.find((p) => p.id === id);
     if (!p || p.state === "완료") return;
     if (op === "cancel") {
-      p.state = "취소";
-      this.active.get(id)?.abort();
-      await this.receiver.cancel(p.peer, id).catch(() => {});
-    } else if (op === "retry" && p.state !== "취소") {
-      this.check(p.peer);
+      if (p.saving) return;
+      await this.cancel(p);
+    } else if (op === "retry" && ["오류", "재연결 대기"].includes(p.state)) {
+      this.check(p.peer, p.saving);
       p.state = "대기";
       p.error = "";
       this.retries.delete(id);
+      this.store.save();
+      this.changed();
     }
-    this.store.save();
-    this.changed();
     this.pump();
   }
   pump() {
     for (const p of this.store.state.pulls) {
       if (this.active.size >= 2) break;
       if (
-        !["대기", "준비 중", "수신 중", "재연결 대기"].includes(p.state) ||
+        !["대기", "준비 중", "수신 중", "저장 중", "재연결 대기"].includes(p.state) ||
         this.active.has(p.id) ||
         (this.retries.get(p.id) || 0) > Date.now()
       )
         continue;
       try {
-        this.check(p.peer);
+        this.check(p.peer, p.saving);
       } catch {
         continue;
       }
@@ -276,17 +284,23 @@ export class Vault {
       this.active.set(p.id, ctl);
       void this.receive(p, ctl.signal)
         .then(() => {
+          if (p.state === "취소") return;
+          delete p.saving;
           p.state = "완료";
           p.error = "";
         })
         .catch(async (e) => {
-          await this.request(
+          if (!p.saving) await this.request(
             p.peer,
             "/vault/release",
             { job: p.id, verify: false },
             AbortSignal.timeout(1500),
           ).catch(() => {});
-          if (p.state === "취소") return;
+          if (p.state === "취소") {
+            // Cancellation can race with creation of the staging directory.
+            await this.receiver.cancel(p.peer, p.id).catch(() => {});
+            return;
+          }
           const transient = ctl.signal.aborted || interruptedPull(e);
           p.state = transient ? "재연결 대기" : "오류";
           p.error =
@@ -309,6 +323,12 @@ export class Vault {
       (j) => j.id === p.id && j.peer === p.peer,
     );
     if (existing?.state === "완료") return;
+    if (p.saving) {
+      p.state = "저장 중";
+      this.changed();
+      await this.receiver.finish(p.peer, p.id, this.changed);
+      return;
+    }
     p.state = "준비 중";
     this.changed();
     const entries: Entry[] = [];
@@ -352,6 +372,7 @@ export class Vault {
         "받을 폴더를 사용할 수 없습니다. 저장 위치와 남은 공간을 확인한 후 재시도하세요.",
       );
     }
+    signal.throwIfAborted();
     p.state = "수신 중";
     this.changed();
     for (const [i, e] of entries.entries()) {
@@ -389,6 +410,11 @@ export class Vault {
     this.check(p.peer);
     signal.throwIfAborted();
     await req("release", { verify: true });
-    await this.receiver.finish(p.peer, p.id);
+    signal.throwIfAborted();
+    p.saving = true;
+    p.state = "저장 중";
+    this.store.save();
+    this.changed();
+    await this.receiver.finish(p.peer, p.id, this.changed);
   }
 }

@@ -82,7 +82,9 @@ async function launch() {
 }
 const tools = {
   async init({ label }) {
+    const started = performance.now();
     await launch();
+    const startupMs = Math.round(performance.now() - started);
     await call("settings", {
       name: label,
       receive: path.join(home, "받은 자료"),
@@ -90,12 +92,22 @@ const tools = {
       updates: false,
     });
     const state = await call("state");
-    return { ...state.local, version: state.version };
+    return { ...state.local, version: state.version, startupMs };
   },
   state: () => call("state"),
   ipc: ({ a, v }) => call(a, v),
   async nav({ p }) {
     await page.locator('aside [data-page="' + p + '"]').click();
+  },
+  async clipboardPrefs({ shareHistory, text, image }) {
+    await tools.nav({ p: "settings" });
+    for (const [name, value] of Object.entries({ shareHistory, text, image }))
+      await page.locator('#prefs input[name="' + name + '"]').setChecked(value);
+    await page.getByRole("button", { name: "변경 저장", exact: true }).click();
+    await until(async () => {
+      const s = (await call("state")).settings;
+      return s.paused === !shareHistory && s.text === text && s.image === image;
+    });
   },
   async click({ selector }) {
     await page.locator(selector).first().click();
@@ -162,8 +174,10 @@ const tools = {
     assert.ok(target.startsWith(root + path.sep));
     if (dir) {
       await fs.mkdir(target, { recursive: true });
-      await fs.mkdir(path.join(target, "빈 폴더"), { recursive: true });
-      await fs.writeFile(path.join(target, "요약.txt"), text || "");
+      if (count === undefined) {
+        await fs.mkdir(path.join(target, "빈 폴더"), { recursive: true });
+        await fs.writeFile(path.join(target, "요약.txt"), text || "");
+      }
     } else await fs.writeFile(target, text || "");
     if (count)
       for (let i = 0; i < count; i += 50)
@@ -174,13 +188,58 @@ const tools = {
         );
   },
   async large({ name, size }) {
-    const file = path.join((await call("state")).shelf, path.basename(name)),
+    const s = await call("state");
+    const file = path.join(s.shelf, path.basename(name)),
       h = await fs.open(file, "wx");
     try {
       await h.truncate(size);
+      // Mark each protocol chunk so dropped or reordered chunks change the digest.
+      const marker = Buffer.alloc(24);
+      Buffer.from(s.local.id.slice(0, 32), "hex").copy(marker, 8);
+      for (
+        let offset = 0;
+        offset + marker.length <= size;
+        offset += 4 * 1024 ** 2
+      ) {
+        marker.writeBigUInt64LE(BigInt(offset));
+        await h.write(marker, 0, marker.length, offset);
+      }
       await h.write(Buffer.from("SV pull"), 0, 7, size - 7);
     } finally {
       await h.close();
+    }
+  },
+  async freeBytes() {
+    const s = await fs.statfs(home);
+    return s.bavail * s.bsize;
+  },
+  async checkpoint({ id }) {
+    const state = JSON.parse(
+      await fs.readFile(path.join(home, "state.json"), "utf8"),
+    );
+    const job = state.incoming.find((j) => j.id === id);
+    assert.ok(
+      job &&
+        path.dirname(job.staging) ===
+          (await fs.realpath(path.join(home, "받은 자료"))),
+    );
+    assert.ok(path.basename(job.staging).startsWith(".sync-vault-"));
+    return {
+      file: job.staging,
+      bytes: (await fs.stat(path.join(job.staging, "0"))).size,
+    };
+  },
+  async stagedBytes({ file }) {
+    assert.equal(
+      path.dirname(file),
+      await fs.realpath(path.join(home, "받은 자료")),
+    );
+    assert.ok(path.basename(file).startsWith(".sync-vault-"));
+    try {
+      return (await fs.stat(path.join(file, "0"))).size;
+    } catch (e) {
+      if (e.code === "ENOENT") return null;
+      throw e;
     }
   },
   async hash({ name, source = false }) {
@@ -305,11 +364,23 @@ const tools = {
       png: fields[2].toString("base64"),
     };
   },
+  async writeObserved(content) {
+    const clock = async () =>
+      JSON.parse(await fs.readFile(path.join(home, "state.json"), "utf8")).stamp
+        .clock;
+    const previous = await clock();
+    await tools.write(content);
+    await until(async () => (await clock()) > previous);
+  },
   async restart() {
-    await closeApp(app);
-    app = undefined;
+    await tools.close();
     await launch();
   },
+  async close() {
+    await closeApp(app);
+    app = undefined;
+  },
+  reopen: launch,
   async metrics() {
     const root = await app.evaluate(() => process.pid),
       tree = await sampleTree(root);

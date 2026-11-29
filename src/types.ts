@@ -50,7 +50,7 @@ export type Incoming = {
   finished?: number;
   error?: string;
 };
-export type Pull = { id: string; peer: string; item: string; name: string; state: string; error?: string };
+export type Pull = { id: string; peer: string; item: string; name: string; state: string; saving?: boolean; error?: string };
 export const features = ["vault", "text", "image", "html", "files", "resume"] as const;
 export function newer(a: Stamp, b: Stamp) {
   return a.clock > b.clock || (a.clock === b.clock && a.origin > b.origin);

@@ -1,4 +1,6 @@
 export async function closeApp(app) {
+  const child = app.process();
+  if (child.exitCode != null || child.signalCode != null) return;
   const pid = await app.evaluate(() => process.pid);
   let timer;
   try {

@@ -44,6 +44,6 @@ Windows에서 `npm run dist:win`, Apple Silicon Mac에서 `npm run dist:mac`을 
 
 ## 검증
 
-`npm run check`는 타입, IPC 목록과 단위·통신 회귀 테스트를 실행합니다. `npm run test:e2e`는 별도 프로필 두 개로 연결 확인, 선택한 클립보드 복사, 폴더 가져오기, 오류 복구와 창 복원을 검사합니다. `npm run test:e2e:desktop -- --large`는 11 GiB 이상의 여유 공간에서 5 GiB 전송을 중단·재개합니다. `--soak`은 창을 숨긴 앱 두 개를 5초마다 20분 동안 측정합니다.
+`npm run test:all`은 타입·단위 검사부터 격리된 데스크톱 앱의 기능·성능·대용량·20분 상주 시험까지 순차 실행하고 `artifacts/scenarios/`에 결과를 남깁니다. 나눠 실행할 때는 `npm run test:e2e`, `npm run test:perf`, `npm run test:large`, `npm run test:soak`을 사용합니다. 대용량 시험에는 임시 디스크 여유 공간 11 GiB가 필요합니다. 설치본 호환 시험의 입력과 시나리오별 판정은 [E2E 검증](docs/e2e.md)을 참고하세요.
 
 실기기 시험은 Windows에서 `SYNC_VAULT_QA_EXE`에 개발판 실행 파일을 지정하고 `SYNC_VAULT_MAC_HOST`, `SYNC_VAULT_MAC_DIR`, `SYNC_VAULT_MAC_NODE`, `SYNC_VAULT_MAC_EXE`에 같은 LAN의 SSH 별칭과 Mac의 시험 작업 폴더·Node·앱 실행 파일을 지정한 뒤 `npm run test:e2e:desktop`을 실행합니다. 양쪽의 Node 의존성이 필요합니다. `SYNC_VAULT_QA_REPORT`를 지정하면 그 경로에 스크린샷과 측정값이 저장됩니다.

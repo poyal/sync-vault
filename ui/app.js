@@ -12,6 +12,7 @@ let model,
   page = "home",
   dirty = false,
   localError = "",
+  requestedJob = "",
   loading = false,
   again = false;
 const button = (title, action, value = "", cls = "") =>
@@ -73,16 +74,83 @@ async function refresh() {
   }
 }
 function nav(p) {
-  if (page !== p) localError = "";
+  const switched = page !== p;
+  if (switched) localError = "";
+  if (p !== "transfers") requestedJob = "";
   if (p !== "room") clearRoom();
   page = p;
   document
     .querySelectorAll("main section")
     .forEach((s) => (s.hidden = s.id !== p));
-  document
-    .querySelectorAll("[data-page]")
-    .forEach((b) => b.classList.toggle("selected", b.dataset.page === p));
+  renderNavigation();
+  if (switched) window.scrollTo(0, 0);
   if (model) render();
+}
+function renderNavigation() {
+  const parent = page === "about" ? "settings" : page === "room" && roomPeer !== model?.local.id ? "home" : page;
+  for (const b of document.querySelectorAll("aside nav button")) {
+    const current = b.dataset.action === "local-room"
+      ? page === "room" && roomPeer === model?.local.id && b.dataset.value === roomTab
+      : b.dataset.page === parent;
+    b.classList.toggle("selected", current);
+    if (current) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+  }
+}
+function renderTransfers(m) {
+  const list = $("#jobs");
+  if (!m.jobs.length) {
+    if (!list.querySelector(".empty")) list.innerHTML = empty("아직 주고받은 파일이 없습니다.");
+    return;
+  }
+  list.querySelector(".empty")?.remove();
+  const previous = new Map(Array.from(list.children, (card) => [card.dataset.job, card]));
+  let next = list.firstElementChild;
+  for (const job of m.jobs) {
+    let card = previous.get(job.id);
+    if (!card) {
+      card = document.createElement("article");
+      card.className = "panel";
+      card.dataset.job = job.id;
+      card.innerHTML = '<div class="row"><strong></strong><span class="badge"></span></div>' +
+        '<small></small><progress></progress><div class="tools"></div><small></small><span></span>';
+    }
+    previous.delete(job.id);
+    const [heading, detail, progress, controls, location, error] = card.children;
+    const peer = m.peers.find((p) => p.id === job.peer)?.name || "등록 해제된 기기";
+    setText(heading.firstElementChild, job.name + (job.count > 1 ? " 외 " + (job.count - 1) + "개" : ""));
+    setText(heading.lastElementChild, job.direction + " · " + job.state);
+    setText(detail, peer + " · " + (job.done === undefined ? "" : size(job.done) + " / ") + size(job.total) +
+      (job.saved === undefined ? "" : " · " + job.saved + " / " + job.count + "개 항목 저장"));
+    progress.hidden = !job.total || job.done === undefined;
+    if (!progress.hidden) {
+      if (progress.max !== job.total) progress.max = job.total;
+      if (!progress.hasAttribute("value") || progress.value !== job.done) progress.value = job.done;
+    }
+    const actions = [
+      job.direction === "받음" && job.state === "승인 대기" && button("수락", "accept", job.id, "primary"),
+      job.item && ["오류", "재연결 대기"].includes(job.state) && button("실패 항목 재시도", "retry", job.id),
+      !job.saving && !["완료", "취소"].includes(job.state) && button("취소", "cancel", job.id),
+      job.direction === "받음" && job.state === "완료" && button("저장 위치 열기", "open", job.id),
+    ].filter(Boolean).join("");
+    if (controls.innerHTML !== actions) controls.innerHTML = actions;
+    location.hidden = !job.location;
+    setText(location, job.location || "");
+    setText(error, job.error || "");
+    if (card !== next) list.insertBefore(card, next);
+    next = card.nextElementSibling;
+  }
+  for (const card of previous.values()) card.remove();
+  if (requestedJob) {
+    const card = list.querySelector('[data-job="' + CSS.escape(requestedJob) + '"]');
+    if (card) {
+      card.scrollIntoView({ block: "nearest" });
+      requestedJob = "";
+    }
+  }
+}
+function setText(node, value) {
+  if (node.textContent !== value) node.textContent = value;
 }
 function render() {
   const m = model,
@@ -141,52 +209,7 @@ function render() {
       "연결 " + m.peers.filter((p) => p.online).length + "대",
     ].join(" · ");
   }
-  if (page === "transfers") {
-    $("#jobs").innerHTML =
-      m.jobs
-        .map(
-          (j) =>
-            '<article class="panel"><div class="row"><strong>' +
-            esc(j.name) +
-            (j.count > 1 ? " 외 " + (j.count - 1) + "개" : "") +
-            '</strong><span class="badge">' +
-            esc(j.direction + " · " + j.state) +
-            "</span></div><small>" +
-            esc(
-              (m.peers.find((p) => p.id === j.peer)?.name ||
-                "등록 해제된 기기") +
-                " · " +
-                (j.done === undefined ? "" : size(j.done) + " / ") +
-                size(j.total),
-            ) +
-            "</small>" +
-            (j.total && j.done !== undefined
-              ? '<progress max="' +
-                Number(j.total) +
-                '" value="' +
-                Number(j.done) +
-                '"></progress>'
-              : "") +
-            '<div class="tools">' +
-            (j.direction === "받음" && j.state === "승인 대기"
-              ? button("수락", "accept", j.id, "primary")
-              : "") +
-            (j.item && ["오류", "재연결 대기"].includes(j.state)
-              ? button("실패 항목 재시도", "retry", j.id)
-              : "") +
-            (!["완료", "취소"].includes(j.state)
-              ? button("취소", "cancel", j.id)
-              : "") +
-            (j.direction === "받음" && j.state === "완료"
-              ? button("저장 위치 열기", "open", j.id)
-              : "") +
-            "</div>" +
-            (j.location ? "<small>" + esc(j.location) + "</small>" : "") +
-            esc(j.error) +
-            "</article>",
-        )
-        .join("") || empty("아직 주고받은 파일이 없습니다.");
-  }
+  if (page === "transfers") renderTransfers(m);
   if (page === "settings") {
     const f = $("#prefs").elements;
     $("#update-prefs").hidden = m.development;

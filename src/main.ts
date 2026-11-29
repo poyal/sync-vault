@@ -238,6 +238,7 @@ function status() {
           ...p,
           direction: "받음",
           count: j?.offer.entries.length ?? 1,
+          saved: p.state === "저장 중" && j ? Object.keys(j.paths).length : undefined,
           total: j?.offer.entries.reduce((sum, e) => sum + e.size, 0) || 0,
           done: Object.values(j?.received ?? {}).reduce((a, b) => a + b, 0),
           location: j?.root || s.settings.receive,
@@ -612,7 +613,7 @@ async function pump() {
     updateLater &&
     !vault.active.size && !vault.shelf.isServing() &&
     !store.state.pulls.some((p) =>
-      ["대기", "수신 중", "준비 중", "재연결 대기"].includes(p.state),
+      ["대기", "수신 중", "준비 중", "저장 중", "재연결 대기"].includes(p.state),
     )
   ) {
     updateLater = false;

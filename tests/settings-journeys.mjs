@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { expect } from "@playwright/test";
 import { launch, approve, job, wait, base, cleanup } from "./desktop-peers.mjs";
 
 try {
@@ -10,6 +11,52 @@ try {
   const shareName = product === "Sync Vault Dev" ? "SyncVaultDev" : "SyncVault";
   assert.equal(shelf, path.join(device.profile, "Downloads", shareName));
   assert.ok((await fs.stat(shelf)).isDirectory());
+  await device.app.evaluate(({ shell }) => {
+    shell.openPath = async (value) => {
+      globalThis.qaOpenedDirectory = value;
+      return "";
+    };
+  });
+  await device.page
+    .locator('aside [data-action="local-room"][data-value="folder"]')
+    .click();
+  await device.page
+    .getByRole("button", { name: "공유 폴더 위치 열기" })
+    .click();
+  assert.equal(
+    await device.app.evaluate(() => globalThis.qaOpenedDirectory),
+    shelf,
+  );
+  const originalDestination = (await device.state()).settings.receive;
+  await device.page.locator('aside [data-page="settings"]').click();
+  const choose = async (directory) => {
+    await device.app.evaluate(({ dialog }, chosen) => {
+      dialog.showOpenDialog = async () => ({
+        canceled: !chosen,
+        filePaths: chosen ? [chosen] : [],
+      });
+    }, directory);
+    await device.page.locator("#choose-folder").click();
+  };
+  const field = device.page.locator('#prefs input[name="receive"]');
+  await choose(null);
+  await expect(field).toHaveValue(originalDestination);
+  await choose(shelf);
+  await expect(field).toHaveValue(shelf);
+  await device.page.getByRole("button", { name: "변경 저장" }).click();
+  await expect(device.page.locator("#notice")).toContainText(
+    "공유 폴더와 다른 수신 위치",
+  );
+  assert.equal((await device.state()).settings.receive, originalDestination);
+  const chosen = path.join(base, "선택한 수신 폴더");
+  await fs.mkdir(chosen);
+  await choose(chosen);
+  await expect(field).toHaveValue(chosen);
+  await device.page.getByRole("button", { name: "변경 저장" }).click();
+  await wait(async () => (await device.state()).settings.receive === chosen);
+  console.log(
+    "PASS 공유 폴더 열기 OS 경로, 수신 폴더 선택 취소·중복 경로 거절·다른 경로 저장",
+  );
 
   const name = "previously-received.txt";
   const existingShelf = path.join(base, "Registered", "Downloads", shareName);

@@ -634,6 +634,30 @@ test("migration preserves identity, registrations, received files and destinatio
   assert.deepEqual(current.pulls, []);
 });
 
+test("older partially published pulls resume local saving; queued and terminal jobs keep their state", async (t) => {
+  const home = await tmp(t);
+  const store = new Store(home, home);
+  const cases = [
+    { state: "수신 중", published: true, resumes: true },
+    { state: "수신 중", published: false, resumes: false },
+    { state: "완료", published: true, resumes: false },
+    { state: "취소", published: true, resumes: false },
+  ];
+  for (const c of cases) {
+    const id = randomUUID(), peer = "existing-peer", name = "원고";
+    store.state.pulls.push({ id, peer, item: "기존 선택", name, state: c.state });
+    store.state.incoming.push({
+      id, peer, root: home, staging: path.join(home, ".sync-vault-" + id),
+      offer: {id, entries: [{name, size: 0, dir: true, hash: ""}]},
+      state: c.state, paths: c.published ? { [name]: path.join(home, name) } : {},
+    });
+  }
+  store.save();
+  const restored = new Store(home, home).state.pulls;
+  assert.deepEqual(restored.map(p => p.state), cases.map(c => c.state));
+  assert.deepEqual(restored.map(p => !!p.saving), cases.map(c => c.resumes));
+});
+
 test("completed pulls release source slots and verify the original folder before publishing", async (t) => {
   const root = await tmp(t),
     shelf = new Shelf(root, Buffer.alloc(32, 42));

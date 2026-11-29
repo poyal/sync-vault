@@ -88,6 +88,11 @@ export class Store {
         data.settings = settingsSchema.parse(data.settings);
         data.updateCheck ??= 0;
         data.pulls ??= [];
+        for (const p of data.pulls as Pull[]) {
+          if (p.saving || ["완료", "취소"].includes(p.state)) continue;
+          const incoming = data.incoming.find((j: Incoming) => j.id === p.id);
+          if (incoming && Object.keys(incoming.paths).length) p.saving = true;
+        }
         if (!data.vaultVersion) {
           data.settings.paused = true;
           for (const j of [...data.outgoing, ...data.incoming])

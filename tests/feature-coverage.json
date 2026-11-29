@@ -10,6 +10,7 @@
       "session-start.cjs",
       "desktop.mjs",
       "tray.mjs",
+      "pair-notifications.mjs",
       "pull-e2e.mjs"
     ],
     "desktop": [
@@ -28,6 +29,8 @@
       "forget"
     ],
     "tests": [
+      "pair-notifications.mjs",
+      "transfer-recovery.mjs",
       "pull-e2e.mjs",
       "core.ts"
     ],
@@ -68,7 +71,10 @@
     "tests": [
       "pull-e2e.mjs",
       "core.ts",
-      "large.ts"
+      "large.ts",
+      "explorer-download.mjs",
+      "entry-limit.mjs",
+      "transfer-recovery.mjs"
     ],
     "desktop": [
       "실기기 양방향 폴더 가져오기와 잠금"

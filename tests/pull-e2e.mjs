@@ -175,22 +175,139 @@ async function transfer(from, to, origin, name, text, dir = false) {
   );
   return to.call("received", { name: dir ? name + "/요약.txt" : name, text });
 }
-async function measure(d, peer, folderId, key) {
+async function measure(d, peer, folderId, key, offset = 0, expected = 60) {
   const samples = [];
   for (let n = 0; n < 20; n++) {
     const t = performance.now();
     const r = await d.ipc(folderId ? "vault-list" : "vault-history", {
       peer,
       id: folderId || "",
-      offset: 0,
+      offset,
     });
     samples.push(performance.now() - t);
-    assert.equal(folderId ? r.rows.length : r.length, folderId ? 60 : 10);
+    assert.equal(folderId ? r.rows.length : r.length, folderId ? expected : 10);
+    if (folderId && offset) assert.equal(r.next, null);
   }
   (results.samplesMs ??= {})[key] = samples;
   const sorted = samples.toSorted((a, b) => a - b);
   results.timings[key] = Math.round(sorted[18]);
   assert.ok(sorted[18] <= 1000, key + " p95 " + sorted[18]);
+}
+async function measureUnderLoad(a, b) {
+  const bytes = 384 * 1024 ** 2,
+    folderName = "성능 표본",
+    loadName = "동시 전송.bin";
+  const directions = [
+    { source: A, reader: B, peer: a.id, name: "forward" },
+    { source: B, reader: A, peer: b.id, name: "reverse" },
+  ];
+  for (const d of directions) {
+    await d.source.ipc("settings", { historyLimit: 10 });
+    for (let i = 0; i < 10; i++)
+      await clipboard(d.source, d.peer, { text: d.name + "-기록-" + i });
+    await d.source.call("fixture", {
+      name: folderName,
+      dir: true,
+      count: 1000,
+    });
+    await d.source.call("large", { name: loadName, size: bytes });
+    const { rows } = await d.reader.ipc("vault-list", { peer: d.peer });
+    d.folder = rows.find((row) => row.name === folderName).id;
+    d.file = rows.find((row) => row.name === loadName).id;
+    await measure(d.reader, d.peer, null, d.name + "HistoryIdle");
+    await measure(d.reader, d.peer, d.folder, d.name + "FirstIdle");
+    await measure(d.reader, d.peer, d.folder, d.name + "LastIdle", 960, 40);
+  }
+  const started = performance.now();
+  const status = async (d) =>
+    (await d.reader.call("state")).jobs.find((j) => j.id === d.job);
+  for (const d of directions)
+    d.job = await d.reader.ipc("vault-get", {
+      peer: d.peer,
+      id: d.file,
+      name: loadName,
+    });
+  await until(
+    async () =>
+      (await Promise.all(directions.map(status))).every(
+        (j) => j.done > 0 && j.done < bytes,
+      ),
+    "양방향 전송 시작",
+    90000,
+  );
+  await Promise.all(
+    directions.map(async (d) => {
+      const before = (await status(d)).done;
+      await measure(d.reader, d.peer, null, d.name + "HistoryBusy");
+      await measure(d.reader, d.peer, d.folder, d.name + "FirstBusy");
+      await measure(d.reader, d.peer, d.folder, d.name + "LastBusy", 960, 40);
+      const after = (await status(d)).done;
+      assert.ok(
+        after > before && after < bytes,
+        "표본 수집 중 실제 전송이 계속되어야 합니다.",
+      );
+    }),
+  );
+  await until(
+    async () =>
+      (await Promise.all(directions.map(status))).every(
+        (j) => j.state === "완료",
+      ),
+    "양방향 전송 완료",
+    180000,
+  );
+  const seconds = (performance.now() - started) / 1000;
+  results.duplex = {
+    bytesEach: bytes,
+    seconds,
+    aggregateMiBPerSecond: (bytes * 2) / 1048576 / seconds,
+  };
+  for (const d of directions)
+    assert.equal(
+      await d.reader.call("hash", { name: loadName }),
+      await d.source.call("hash", { name: loadName, source: true }),
+    );
+  check(
+    "두 방향 각각 384 MiB 전송, 유휴·부하 중 기록과 첫·마지막 페이지 p95 및 최종 SHA-256 대조",
+  );
+}
+async function checkClipboardSettings(sourceID, png) {
+  const history = () => B.ipc("vault-history", { peer: sourceID });
+  const prefs = (shareHistory, text, image) =>
+    A.call("clipboardPrefs", { shareHistory, text, image });
+  await A.ipc("history-clear");
+  const original = await clipboard(A, sourceID, { text: "공유 허용" });
+  await prefs(false, true, true);
+  await A.call("writeObserved", { text: "일시 중지 동안의 기록" });
+  await assert.rejects(history(), /꺼져/);
+  await assert.rejects(
+    B.ipc("vault-copy", { peer: sourceID, id: original.id }),
+    /꺼져/,
+  );
+  assert.ok((await B.ipc("vault-list", { peer: sourceID })).rows.length > 0);
+  await prefs(true, false, true);
+  await A.call("writeObserved", { text: "텍스트 꺼짐" });
+  await clipboard(A, sourceID, { png });
+  assert.deepEqual(
+    (await history()).map((r) => r.kind),
+    ["image", "text"],
+  );
+  await prefs(true, true, false);
+  await A.call("writeObserved", { png });
+  await clipboard(A, sourceID, { text: "다시 공유" });
+  const rows = await history();
+  assert.deepEqual(
+    rows.map((r) => r.kind),
+    ["text", "image", "text"],
+  );
+  assert.deepEqual(
+    rows.filter((r) => r.kind === "text").map((r) => r.preview),
+    ["다시 공유", "공유 허용"],
+  );
+  await prefs(true, true, true);
+  check(
+    "설정 화면의 전체·텍스트·이미지 스위치, 중지 중 파일 접근, 재개 후 이전 클립보드 미수집",
+  );
 }
 try {
   if (dest) await fs.mkdir(dest, { recursive: true });
@@ -201,6 +318,7 @@ try {
   results.platforms = [a.os, b.os];
   assert.equal(a.version, b.version);
   results.version = a.version;
+  results.startupMs = [a.startupMs, b.startupMs];
   await pair(A, B, a, b);
   await A.call("nav", { p: "home" });
   await A.call("waitText", {
@@ -219,10 +337,20 @@ try {
     const [source, receiver, sourceID] = reverse ? [B, A, b.id] : [A, B, a.id];
     const name = "대용량-검증.bin",
       bytes = 5 * 1024 ** 3;
+    const free = await Promise.all([
+      source.call("freeBytes"),
+      receiver.call("freeBytes"),
+    ]);
+    const required = (physical ? 6 : 11) * 1024 ** 3;
+    assert.ok(
+      free.every((n) => n >= required),
+      "5 GiB 시험용 임시 디스크 공간이 부족합니다.",
+    );
     await source.call("large", { name, size: bytes });
     const item = (
       await receiver.ipc("vault-list", { peer: sourceID })
     ).rows.find((r) => r.name === name);
+    const started = performance.now();
     const id = await receiver.ipc("vault-get", {
       peer: sourceID,
       id: item.id,
@@ -242,12 +370,40 @@ try {
       "2.5 GiB",
       600000,
     );
-    await source.call("restart");
+    assert.ok(half.done < bytes);
+    const restartReceiver = process.argv.includes("--restart-receiver");
+    const interrupted = restartReceiver ? receiver : source;
+    await interrupted.call("close");
+    if (!restartReceiver) {
+      await until(
+        async () => (await progress()).state === "재연결 대기",
+        "원본 종료 인식",
+        90000,
+      );
+    }
+    const checkpoint = await receiver.call("checkpoint", { id });
+    assert.ok(checkpoint.bytes >= bytes / 2 && checkpoint.bytes < bytes);
+    await interrupted.call("reopen");
+    let continued = false;
     await until(
-      async () => (await progress()).state === "완료",
+      async () => {
+        const staged = await receiver.call("stagedBytes", {
+          file: checkpoint.file,
+        });
+        if (staged !== null) {
+          assert.ok(
+            staged >= checkpoint.bytes,
+            "재시작 후 체크포인트보다 뒤로 돌아갔습니다.",
+          );
+          if (staged > checkpoint.bytes) continued = true;
+        }
+        return (await progress()).state === "완료";
+      },
       "5 GiB 복구",
       600000,
     );
+    assert.ok(continued, "같은 임시 파일에서 이어받은 바이트가 없습니다.");
+    const seconds = (performance.now() - started) / 1000;
     const [original, copied] = await Promise.all([
       source.call("hash", { name, source: true }),
       receiver.call("hash", { name }),
@@ -256,11 +412,19 @@ try {
     results.large = {
       bytes,
       interruptedAt: half.done,
+      checkpointBytes: checkpoint.bytes,
+      restarted: restartReceiver ? "receiver" : "source",
+      seconds,
+      mibPerSecondIncludingRestart: bytes / 1048576 / seconds,
       sha256: copied,
       sourceOS: reverse ? b.os : a.os,
       receiverOS: reverse ? a.os : b.os,
     };
-    check("5 GiB 앱 전송 중 원본 재시작·이어받기·해시 일치");
+    check(
+      "5 GiB 전송 중 " +
+        (restartReceiver ? "수신" : "원본") +
+        " 앱 재시작·디스크 체크포인트 이어받기·해시 일치",
+    );
   } else if (process.argv.includes("--soak")) {
     await Promise.all([A.call("hide"), B.call("hide")]);
     const samples = [],
@@ -314,6 +478,8 @@ try {
         JSON.stringify(metric),
       );
     check("20분 숨김 상주, 평균 CPU와 메모리 변화 기준");
+  } else if (process.argv.includes("--perf")) {
+    await measureUnderLoad(a, b);
   } else {
     await A.ipc("settings", { historyLimit: 20 });
     await B.ipc("settings", { historyLimit: 5 });
@@ -347,6 +513,13 @@ try {
       text: "PNG 이미지",
     });
     await capture(A, "image");
+    await A.call("click", {
+      selector: '[data-action="clip-filter"][data-value="image"]',
+    });
+    await A.call("waitText", { selector: "#room-summary", text: "1개 기록" });
+    await A.call("click", {
+      selector: '[data-action="clip-filter"][data-value="all"]',
+    });
     await A.ipc("vault-copy", { peer: b.id, id: pic.id });
     assert.equal((await A.call("read")).png, png);
     assert.equal(
@@ -378,12 +551,29 @@ try {
       "폴더",
     );
     await capture(B, "folder");
+    await B.call("click", {
+      selector: '[data-action="folder-view"][data-value="grid"]',
+    });
+    await B.call("waitText", {
+      selector: ".file-list.grid article",
+      text: "편집 원고",
+    });
     await B.call("row", { name: "편집 원고", action: "dir" });
     await B.call("waitText", {
       selector: "#room-items article",
       text: "요약.txt",
     });
     await capture(B, "subfolder");
+    await B.call("click", {
+      selector: '[data-action="crumb"][data-value="0"]',
+    });
+    await B.call("click", {
+      selector: '[data-action="folder-view"][data-value="list"]',
+    });
+    await B.call("waitText", {
+      selector: ".file-list.list article",
+      text: "견적서.txt",
+    });
     await transfer(A, B, a.id, "최종 원고", "하위 폴더 메모", true);
     assert.equal(await A.call("visible"), false);
     await A.call("show");
@@ -472,7 +662,9 @@ try {
       );
       const copied = await B.call("disk", { op: "check" });
       assert.equal(copied, await A.call("hash", { source: true, name }));
-      check("Mac HFS+ 한글 수신 폴더에서 공간 부족·확보 후 이어받기 및 SHA-256 일치");
+      check(
+        "Mac HFS+ 한글 수신 폴더에서 공간 부족·확보 후 이어받기 및 SHA-256 일치",
+      );
     }
     await B.call("room", { peer: a.id, tab: "history" });
     await A.call("lock", { on: true });
@@ -540,16 +732,25 @@ try {
     await assert.rejects(B.ipc("vault-copy", { peer: a.id, id: rich.id }));
     await A.ipc("history-clear");
     assert.deepEqual(await A.ipc("vault-history", { peer: a.id }), []);
+    await checkClipboardSettings(a.id, png);
     await A.ipc("forget", b.id);
     await assert.rejects(B.ipc("vault-list", { peer: a.id }));
     check("기록 삭제·비우기·등록 해제 후 접근 차단");
   }
-  if (dest)
-    await fs.writeFile(
-      path.join(dest, "results.json"),
-      JSON.stringify(results, null, 2),
-    );
+  results.status = "PASS";
   console.log(JSON.stringify(results.timings));
+} catch (error) {
+  results.status = "FAIL";
+  results.error = error.message;
+  throw error;
 } finally {
-  await Promise.all([A.stop(), B.stop()]);
+  try {
+    if (dest)
+      await fs.writeFile(
+        path.join(dest, "results.json"),
+        JSON.stringify(results, null, 2),
+      );
+  } finally {
+    await Promise.all([A.stop(), B.stop()]);
+  }
 }

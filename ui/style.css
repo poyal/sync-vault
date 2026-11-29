@@ -3,49 +3,89 @@
 }
 html {
   color-scheme: light;
+  --ink: #1d3532;
+  --muted: #536b67;
+  --line: #dce5e2;
+  --accent: #126553;
+  --sidebar: 206px;
 }
 body {
   margin: 0;
   display: flex;
   min-height: 100vh;
-  background: #f6f8f6;
-  color: #1e342f;
+  background: #f5f8f7;
+  color: var(--ink);
   font:
     15px/1.55 "Inter",
-    "Malgun Gothic",
-    -apple-system,
+    "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", system-ui,
     sans-serif;
 }
 aside {
   position: fixed;
   inset: 0 auto 0 0;
-  width: 204px;
-  background: #173b33;
+  width: var(--sidebar);
+  background: linear-gradient(165deg, #153934, #123531 52%, #102d2b);
   color: white;
   display: flex;
   flex-direction: column;
-  padding: 35px 20px;
+  padding: 29px 15px 18px;
 }
 .brand {
   display: flex;
   align-items: center;
   gap: 11px;
+  padding: 0 6px;
   font:
     700 23px/1.1 "Inter",
     sans-serif;
   letter-spacing: -0.8px;
 }
 .logo {
-  background: #b4f1c7;
-  color: #183c32;
-  border-radius: 9px;
-  padding: 1px 6px;
-  font-size: 29px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #a8ebc6;
+  color: #174c3d;
+}
+.icon-library {
+  position: absolute;
+  pointer-events: none;
+}
+.icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.logo .icon {
+  width: 22px;
+  height: 22px;
+  stroke-width: 2.1;
 }
 nav {
-  margin-top: 49px;
-  display: grid;
-  gap: 5px;
+  flex: 1;
+  margin-top: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.nav-group {
+  margin: 17px 10px 3px;
+  padding-top: 20px;
+  border-top: 1px solid #365750;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  color: #a8c3b9;
+}
+.nav-settings {
+  margin-top: auto;
 }
 button,
 summary,
@@ -73,29 +113,38 @@ button:disabled {
   cursor: default;
 }
 button.primary {
-  background: #245c47;
+  background: var(--accent);
   color: white;
-  border-color: #245c47;
+  border-color: var(--accent);
 }
+button.primary:hover { background: #104f42; }
 .danger {
   color: #963f35;
 }
 nav button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   text-align: left;
-  color: #c4d7cc;
+  color: #cee0d8;
   border: 0;
   background: none;
-  padding: 10px 14px;
+  padding: 10px 13px;
+  font-size: 14px;
+  font-weight: 550;
 }
-nav button:hover,
+nav button:hover {
+  background: #244a41;
+}
 nav button.selected {
-  background: #2c5549;
-  color: white;
+  background: #31574c;
+  box-shadow: inset 3px 0 #a3e5bc;
+  color: #fff;
 }
 .self {
-  margin-top: auto;
-  padding-top: 18px;
-  border-top: 1px solid #45675c;
+  margin: 12px 6px 0;
+  padding: 15px 6px 0;
+  border-top: 1px solid #365750;
   display: flex;
   gap: 9px;
   align-items: flex-start;
@@ -106,15 +155,17 @@ nav button.selected {
   background: #b4e2bd;
   border-radius: 50%;
   margin-top: 8px;
+  flex: none;
 }
+.self strong { font-size: 13px; overflow-wrap: anywhere; }
 .self small {
   color: #c4dbd3;
   overflow-wrap: anywhere;
 }
 main {
-  margin-left: 204px;
-  width: calc(100% - 204px);
-  padding: 38px clamp(24px, 4vw, 60px) 64px;
+  margin-left: var(--sidebar);
+  width: calc(100% - var(--sidebar));
+  padding: 32px clamp(22px, 3.5vw, 56px) 50px;
 }
 section {
   max-width: 1000px;
@@ -154,9 +205,9 @@ details,
 fieldset,
 #prefs,
 #update {
-  border: 1px solid #d4dfd7;
+  border: 1px solid var(--line);
   background: white;
-  border-radius: 11px;
+  border-radius: 12px;
   padding: 16px 20px;
   margin-bottom: 10px;
 }
@@ -181,6 +232,12 @@ fieldset,
   flex: 1;
 }
 .badge {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 16px;
+  background: #e9f3ec;
   font-size: 12px;
   color: #376b4b;
 }
@@ -212,12 +269,17 @@ select {
   color: #183c2e;
 }
 input[type="checkbox"] {
-  accent-color: #235f43;
-  margin-right: 8px;
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+  accent-color: var(--accent);
+  margin: 0 8px 0 0;
 }
 fieldset {
   margin: 16px 0;
-  padding: 4px 16px 8px;
+  padding: 6px 16px 11px;
+  min-width: 0;
+  background: #f7faf8;
 }
 legend {
   font-weight: 650;
@@ -242,6 +304,11 @@ legend {
 }
 #jobs small {
   margin: 5px 0;
+  overflow-wrap: anywhere;
+}
+#jobs .row > strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 progress {
   width: 100%;
@@ -267,6 +334,15 @@ progress {
 #prefs .tools {
   margin-top: 14px;
 }
+#prefs {
+  padding: 19px 22px;
+  box-shadow: 0 3px 15px #183e3507;
+}
+@media (min-width: 920px) {
+  #prefs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; }
+  #prefs > :nth-child(n+3) { grid-column: 1 / -1; }
+  #prefs fieldset { margin: 10px 0; }
+}
 
 .cards {
   display: grid;
@@ -282,7 +358,10 @@ progress {
   padding: 19px 22px;
   border-radius: 12px;
   min-height: 100px;
+  border-color: var(--line);
+  box-shadow: 0 2px 6px #14372f07;
 }
+.device-card:hover { border-color: #94b8a8; background: #f1f8f4; }
 .device-card strong {
   display: block;
   font-size: 21px;
@@ -386,26 +465,6 @@ progress {
   padding-left: 0;
   background: transparent;
 }
-.switch {
-  display: flex;
-  border-bottom: 1px solid #cad8cc;
-  gap: 8px;
-}
-.switch button {
-  border: 0;
-  background: none;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  padding: 10px 15px;
-}
-.switch button[aria-pressed="true"] {
-  border-color: #245c47;
-  color: #245c47;
-  background: #e6efe7;
-}
-#room-tools {
-  margin: 16px 0;
-}
 .pair-card {
   padding: 18px 22px;
   background: #e8f2e9;
@@ -426,12 +485,24 @@ summary:focus-visible {
   outline-offset: 3px;
 }
 
-.clip-thumb {
-  float: left;
-  width: 52px;
-  height: 52px;
-  object-fit: contain;
-  margin-right: 12px;
-  border-radius: 5px;
-  background: #edf3ed;
+@media (max-width: 860px) {
+  html { --sidebar: 68px; }
+  aside { padding: 24px 9px 16px; }
+  .brand, nav button { justify-content: center; }
+  nav button { min-height: 42px; }
+  nav button span, #brand, .self > div, .nav-group {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .nav-group + button { margin-top: 17px; }
+  .self { justify-content: center; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button { transition: background-color .12s ease, border-color .12s ease; }
 }

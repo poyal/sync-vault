@@ -3,7 +3,7 @@ import path from "node:path";
 import { constants } from "node:fs";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { chunkSize, inventory, safeName } from "./files";
+import { chunkSize, entryLimitMessage, inventory, safeName } from "./files";
 import type { Source } from "./types";
 
 const changed = "원본이 변경되거나 삭제되었습니다. 목록을 새로고침하세요.";
@@ -112,6 +112,7 @@ export class Shelf {
           name: d.name.normalize("NFC"),
           dir: stat.isDirectory(),
           size: stat.size,
+          modified: Math.trunc(stat.mtimeMs),
         };
       }),
     );
@@ -158,8 +159,8 @@ export class Shelf {
           })
           .catch((e) => {
             prep.error =
-              e.message === changed
-                ? changed
+              e.message === changed || e.message === entryLimitMessage
+                ? e.message
                 : "원본 목록을 준비할 수 없습니다. 파일과 공유 상태를 확인하세요.";
           });
       }
