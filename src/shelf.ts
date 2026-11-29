@@ -33,7 +33,9 @@ export class Shelf {
     readonly root: string,
     private key: Buffer,
   ) {}
-  async init() {
+  async init(receive?: string) {
+    if (receive && (inside(this.root, receive) || inside(receive, this.root)))
+      throw Error("설정에서 공유 폴더와 다른 수신 위치를 선택하세요.");
     await fs.mkdir(this.root, { recursive: true, mode: 0o700 });
     await this.check(this.root);
   }

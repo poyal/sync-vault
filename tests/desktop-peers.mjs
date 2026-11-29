@@ -80,8 +80,12 @@ async function request(a, b) {
 }
 async function approve(a, b) {
   await request(a, b);
-  if ((await a.state()).shelf)
+  // Upgrade tests can start the request from a previously released app.
+  const { outbound } = await a.state();
+  if (outbound?.confirmed === false)
     await a.page.locator('[data-action="pair-confirm"]').click();
+  else if (outbound?.attempt)
+    await expect(a.page.locator("#outbound button")).toHaveText(["요청 취소"]);
   await b.page.locator('[data-action="approve"]').click();
   await wait(async () =>
     (await a.state()).peers.some((p) => p.name === b.label && p.online),

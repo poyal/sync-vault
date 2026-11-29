@@ -62,16 +62,14 @@ async function checkTray() {
     console.log("PASS win32 Explorer tray icon activation opens the installed app");
     await d.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
   }
-  await menu("클립보드 공유 재개");
-  await expect.poll(async () => (await d.state()).settings.paused).toBe(false);
-  assert.equal(await visible(), false);
-  await menu("클립보드 공유 일시 중지");
-  await expect.poll(async () => (await d.state()).settings.paused).toBe(true);
+  await menu("설정 열기");
+  await expect(d.page.getByLabel("클립보드 기록 수집 및 공유")).toBeVisible();
+  await d.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
   await menu("Sync Vault Dev 열기");
   await expect.poll(visible).toBe(true);
   await d.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
   const closed = d.app.waitForEvent("close", { timeout: 20000 });
   await Promise.all([closed, menu("종료")]);
-  console.log("PASS", process.platform, callbacks ? "installed menu callbacks" : "system tray icon and menu", "resume, pause, open, quit");
+  console.log("PASS", process.platform, callbacks ? "installed menu callbacks" : "system tray icon and menu", "settings, open, quit");
 }
 try { await checkTray(); } finally { await cleanup(); }

@@ -4,15 +4,24 @@ import path from "node:path";
 import { launch, approve, job, wait, base, cleanup } from "./desktop-peers.mjs";
 
 try {
-  const device = await launch("Settings"),
-    peer = await launch("Registered");
+  const device = await launch("Settings");
+  const shelf = (await device.state()).shelf;
+  const product = await device.app.evaluate(({ app }) => app.getName());
+  const shareName = product === "Sync Vault Dev" ? "SyncVaultDev" : "SyncVault";
+  assert.equal(shelf, path.join(device.profile, "Downloads", shareName));
+  assert.ok((await fs.stat(shelf)).isDirectory());
+
+  const name = "previously-received.txt";
+  const existingShelf = path.join(base, "Registered", "Downloads", shareName);
+  await fs.mkdir(existingShelf, { recursive: true });
+  await fs.writeFile(path.join(existingShelf, name), "이전에 받은 파일");
+  const peer = await launch("Registered");
   await approve(device, peer);
   const initial = await device.state();
   await device.call("settings", { historyLimit: 17 });
   await device.call("defaults");
   assert.equal((await device.state()).settings.historyLimit, 10);
   const inbox = path.join(base, "receive");
-  const name = "previously-received.txt";
   const received = path.join(inbox, name);
   await device.call("settings", {
     receive: inbox,
@@ -21,7 +30,7 @@ try {
     updates: false,
   });
   const source = await peer.state();
-  await fs.writeFile(path.join(source.shelf, name), "이전에 받은 파일");
+  assert.equal(source.shelf, existingShelf);
   await wait(async () =>
     (await device.state()).peers.some(
       (p) => p.id === source.local.id && p.online && p.compatible,
@@ -84,10 +93,13 @@ try {
       if (!/closed|destroyed/i.test(e.message)) throw e;
     }),
   ]);
+  await fs.rmdir(shelf);
   const restarted = await launch("Settings");
+  assert.ok((await fs.stat(shelf)).isDirectory());
   assert.notEqual((await restarted.state()).local.id, initial.local.id);
   assert.deepEqual((await restarted.state()).peers, []);
   assert.equal(await fs.readFile(received, "utf8"), "이전에 받은 파일");
+  console.log("PASS 공유 폴더 최초 생성, 기존 파일 가져오기, 삭제한 공유 폴더 재생성");
   console.log(
     "PASS defaults, PNG save/cancel/empty clipboard, registration reset cancellation and new identity after confirmation",
   );

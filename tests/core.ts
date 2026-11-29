@@ -417,10 +417,11 @@ test("three independent TLS identities register, communicate in all six directio
         endpoint = { address: "127.0.0.1", port: b.pairPort },
         request = await a.inspect(endpoint);
       if (i === 0 && j === 1) {
+        await assert.rejects(a.inspect(endpoint, nodes[2].id), /인증 정보/);
         const controller = new AbortController();
         const expired = await a.inspect(endpoint);
         const first = a
-          .register(endpoint, expired, controller.signal, () => false)
+          .register(endpoint, expired, controller.signal)
           .catch(() => {});
         while (!b.pending.has(a.id))
           await new Promise((r) => setTimeout(r, 10));
@@ -557,7 +558,9 @@ test("shelf pages only its own portable tree and refuses stale selections and re
   await fs.mkdir(outside);
   await fs.writeFile(path.join(outside, "private.txt"), "private");
   const s = new Shelf(root, Buffer.alloc(32, 77));
-  await s.init();
+  for (const receive of [root, tmpDir, path.join(root, "받음")])
+    await assert.rejects(s.init(receive), /다른 수신 위치/);
+  await s.init(outside);
   await fs.mkdir(path.join(root, "편집"));
   await fs.writeFile(path.join(root, "편집", "본문.txt"), "원고");
   await fs.symlink(

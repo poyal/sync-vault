@@ -270,7 +270,7 @@ progress {
 
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(212px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: 12px;
 }
 .device-card {
@@ -290,7 +290,44 @@ progress {
   overflow-wrap: anywhere;
 }
 .device-copy {
+  flex: 1;
   min-width: 0;
+}
+.device-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+}
+.device-copy small {
+  margin-top: 4px;
+}
+.presence {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 20px;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  color: #515e59;
+  background: #edf0ee;
+}
+.presence::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  box-sizing: border-box;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.presence.online {
+  color: #216444;
+  background: #dcefe2;
+}
+.presence.online::before {
+  background: currentColor;
 }
 .chevron {
   margin-left: auto;
@@ -303,21 +340,38 @@ progress {
 }
 .computer {
   position: relative;
-  width: 35px;
-  min-width: 35px;
-  height: 25px;
-  border: 2px solid #4d7862;
-  border-radius: 4px;
+  flex: 0 0 46px;
+  height: 32px;
+  color: #4d7862;
+  border: 2px solid currentColor;
+  border-radius: 5px;
+  background: #f8fbf9 center / 19px 19px no-repeat;
   margin-bottom: 5px;
 }
+.computer[data-os="win32"] {
+  background-image: url("windows.svg");
+}
+.computer[data-os="darwin"] {
+  background-image: url("mac.svg");
+}
+.computer::before,
 .computer::after {
   content: "";
   position: absolute;
-  left: 8px;
-  right: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: currentColor;
+}
+.computer::before {
+  width: 3px;
+  height: 4px;
+  bottom: -5px;
+}
+.computer::after {
+  width: 20px;
   height: 2px;
   bottom: -7px;
-  background: #4d7862;
+  border-radius: 1px;
 }
 .device-group h3 {
   font-size: 14px;

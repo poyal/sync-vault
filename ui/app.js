@@ -129,12 +129,7 @@ function render() {
           row(
             p.name,
             p.endpoint.address + ":" + p.endpoint.port,
-            button(
-              "등록",
-              "pair",
-              p.endpoint.address + ":" + p.endpoint.port,
-              "primary",
-            ),
+            button("등록", "pair", p.id, "primary"),
           ),
         )
         .join("") || empty("주변에서 새 기기를 기다리고 있습니다.");
@@ -194,6 +189,7 @@ function render() {
   }
   if (page === "settings") {
     const f = $("#prefs").elements;
+    $("#update-prefs").hidden = m.development;
     if (!dirty) {
       for (const k of ["name", "receive", "historyLimit"])
         f[k].value = m.settings[k];
@@ -210,8 +206,11 @@ function render() {
           )
           .join("");
       f.adapter.value = m.settings.adapter;
-      for (const k of ["login", "text", "image", "paused"])
+      for (const k of ["login", "text", "image", "updates"])
         f[k].checked = m.settings[k];
+      f.shareHistory.checked = !m.settings.paused;
+      f.updateCheckIntervalHours.value = String(m.settings.updateCheckIntervalHours);
+      f.updateCheckIntervalHours.disabled = !f.updates.checked;
     }
   }
   if (page === "about") {
@@ -221,9 +220,6 @@ function render() {
     $("#dev-update").hidden = !m.development;
     $("#stable-update").hidden = m.development;
     if (m.development) return;
-    $("#auto-update").checked = m.settings.updates;
-    $("#update-interval").value = String(m.settings.updateCheckIntervalHours);
-    $("#update-interval").disabled = !m.settings.updates;
     $("#update-checked").textContent = u.checkedAt
       ? "마지막 확인 " + new Date(u.checkedAt).toLocaleString("ko-KR")
       : "아직 확인하지 않았습니다.";
@@ -281,7 +277,8 @@ document.addEventListener("click", async (e) => {
     return;
   }
   if (a === "pair") {
-    await pairAt(v);
+    const peer = model.nearby.find((p) => p.id === v);
+    if (peer) await call("pair", { ...peer.endpoint, id: peer.id });
     return;
   }
   if (await roomAction(a, v, b)) return;
@@ -316,8 +313,10 @@ $("#prefs").onsubmit = async (e) => {
       receive: f.receive.value,
       adapter: f.adapter.value,
       historyLimit: Number(f.historyLimit.value),
+      paused: !f.shareHistory.checked,
+      updateCheckIntervalHours: Number(f.updateCheckIntervalHours.value),
     };
-  for (const k of ["login", "text", "image", "paused"])
+  for (const k of ["login", "text", "image", "updates"])
     s[k] = f[k].checked;
   const saved = await call("settings", s);
   if (saved !== null) {
@@ -332,10 +331,9 @@ $("#choose-folder").onclick = async () => {
     $("#prefs").elements.receive.value = folder;
   }
 };
-$("#auto-update").onchange = (e) => call("settings", { updates: e.target.checked });
-const interval = $("#update-interval");
+const interval = $("#prefs").elements.updateCheckIntervalHours;
 for (let hours = 1; hours <= 24; hours++) interval.add(new Option(hours + "시간마다", String(hours)));
-interval.onchange = () => call("settings", { updateCheckIntervalHours: Number(interval.value) });
+$("#prefs").elements.updates.onchange = (e) => { interval.disabled = !e.target.checked; };
 api.listen(refresh);
 api.onPrivacy((peer) => {
   if (page === "room" && (!peer || peer === roomPeer)) {
@@ -345,6 +343,11 @@ api.onPrivacy((peer) => {
   }
 });
 api.onRequest(async ({ page, id }) => {
+  if (page === "settings") {
+    nav("settings");
+    $("#prefs").elements.shareHistory.focus();
+    return;
+  }
   if (!["devices", "transfers"].includes(page)) return;
   nav(page);
   await refresh();

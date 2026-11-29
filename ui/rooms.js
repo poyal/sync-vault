@@ -18,40 +18,37 @@ function clearRoom() {
   if (items) items.replaceChildren();
 }
 const osName = (os) =>
-  ({ win32: "Windows", darwin: "Mac" })[os] || "기기 정보 대기";
-const stateName = (p) =>
-  !p.online
-    ? "오프라인"
-    : !p.compatible
-      ? "상대 앱 업데이트 필요"
-      : p.locked
-        ? "잠김"
-        : "온라인";
+  os === "win32" ? "Windows" : os === "darwin" ? "Mac" : "운영체제 정보 없음";
+function peerDetail(p) {
+  if (!p.online)
+    return p.seen ? "마지막 연결 " + new Date(p.seen).toLocaleString("ko") : "";
+  if (!p.compatible) return "상대 앱 업데이트 필요";
+  return p.locked ? "잠김" : "";
+}
 function pairing(p, out) {
   const controls = out
-    ? (p.confirmed
-        ? ""
-        : button("코드가 같아요", "pair-confirm", p.attempt, "primary")) +
-      button("취소", "pair-cancel", p.attempt)
+    ? button("요청 취소", "pair-cancel", p.attempt)
     : (p.confirmed
         ? ""
         : '<button class="primary" data-action="approve" data-value="' +
           esc(p.id) +
           '" data-attempt="' +
           esc(p.attempt) +
-          '">코드가 같아요</button>') +
+          '">수락</button>') +
       '<button data-action="deny" data-value="' +
       esc(p.id) +
       '" data-attempt="' +
       esc(p.attempt) +
-      '">취소</button>';
+      '">거절</button>';
   return (
     '<article class="pair-card"><strong>' +
     esc(p.name) +
     "</strong><p>" +
-    (p.confirmed
-      ? "상대 기기 확인 대기 중"
-      : "두 화면의 코드가 같은지 확인하세요.") +
+    (out
+      ? "상대 기기의 수락을 기다리고 있습니다."
+      : p.confirmed
+        ? "연결을 완료하는 중입니다."
+        : "요청을 보낸 기기의 코드와 같으면 수락하세요.") +
     '</p><div class="pair-code">' +
     esc(p.code) +
     '</div><div class="tools">' +
@@ -59,20 +56,19 @@ function pairing(p, out) {
     "</div></article>"
   );
 }
-function deviceCard(id, name, os, status, local = false) {
-  return (
-    '<button class="device-card ' +
-    (local ? "local-device" : "") +
-    '" data-action="enter" data-value="' +
-    esc(id) +
-    '"><span class="computer" aria-hidden="true"></span><span class="device-copy"><small>' +
-    esc(osName(os)) +
-    "</small><strong>" +
-    esc(name) +
-    "</strong><small>" +
-    esc(status) +
-    '</small></span><span class="chevron" aria-hidden="true">›</span></button>'
-  );
+function deviceCard({ id, name, os, online }, detail, local = false) {
+  const platform = osName(os);
+  return `<button class="device-card${local ? " local-device" : ""}" data-action="enter" data-value="${esc(id)}">
+    <span class="computer" data-os="${esc(os)}" role="img" aria-label="${esc(platform)}" title="${esc(platform)}"></span>
+    <span class="device-copy">
+      <span class="device-title">
+        <strong>${esc(name)}</strong>
+        <span class="presence${online ? " online" : ""}">${online ? "온라인" : "오프라인"}</span>
+      </span>
+      ${detail ? `<small>${esc(detail)}</small>` : ""}
+    </span>
+    <span class="chevron" aria-hidden="true">›</span>
+  </button>`;
 }
 function renderHome(m) {
   $("#home-requests").innerHTML = m.pending.length
@@ -83,9 +79,7 @@ function renderHome(m) {
       )
     : "";
   $("#local-card").innerHTML = deviceCard(
-    m.local.id,
-    m.settings.name,
-    m.local.os,
+    { ...m.local, name: m.settings.name, online: Boolean(m.local.address && m.local.port) },
     m.locked ? "잠김" : "내 공유 공간",
     true,
   );
@@ -98,17 +92,7 @@ function renderHome(m) {
           '</h3><div class="cards">' +
           m.peers
             .filter((p) => osName(p.os) === os)
-            .map((p) =>
-              deviceCard(
-                p.id,
-                p.name,
-                p.os,
-                stateName(p) +
-                  (p.online || !p.seen
-                    ? ""
-                    : " · " + new Date(p.seen).toLocaleString("ko")),
-              ),
-            )
+            .map((p) => deviceCard(p, peerDetail(p)))
             .join("") +
           "</div></div>",
       )
@@ -120,7 +104,7 @@ function blocked(m) {
   if (roomPeer === m.local.id) return "";
   const p = m.peers.find((p) => p.id === roomPeer);
   if (!p) return "등록이 해제된 기기입니다.";
-  return stateName(p) === "온라인" ? "" : stateName(p);
+  return p.online ? peerDetail(p) : "오프라인";
 }
 async function fetchRoom(more = false) {
   if (page !== "room" || document.hidden || fetching || blocked(model)) return;
@@ -211,11 +195,6 @@ function drawRoom() {
           "건 · " +
           (model.settings.paused ? "기록 일시 중지" : "기록 공유 중") +
           '</span><div class="tools">' +
-          button(
-            model.settings.paused ? "기록 공유 켜기" : "일시 중지",
-            "toggle-history",
-          ) +
-          button("기록 수 설정", "limit-settings") +
           (roomRows.length ? button("기록 비우기", "clear-history") : "") +
           "</div></div>"
         : "";
@@ -266,11 +245,6 @@ async function roomAction(a, v, b) {
     await fetchRoom(true);
     return true;
   }
-  if (a === "limit-settings") {
-    nav("settings");
-    $("#prefs").elements.historyLimit.focus();
-    return true;
-  }
   if (a === "get-item" || a === "copy-item") {
     const item = roomRows.find((r) => r.id === v);
     if (!item) return true;
@@ -290,16 +264,13 @@ async function roomAction(a, v, b) {
     b.disabled = false;
     return true;
   }
-  if (a === "delete-item" || a === "clear-history" || a === "toggle-history") {
+  if (a === "delete-item" || a === "clear-history") {
     if (
       a === "clear-history" &&
       !window.confirm("이 기기의 클립보드 기록을 모두 비울까요?")
     )
       return true;
-    if (a === "toggle-history")
-      await call("settings", { paused: !model.settings.paused });
-    else
-      await call(a === "delete-item" ? "history-delete" : "history-clear", v);
+    await call(a === "delete-item" ? "history-delete" : "history-clear", v);
     clearRoom();
     await refresh();
     return true;

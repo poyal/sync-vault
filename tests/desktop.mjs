@@ -38,21 +38,31 @@ try {
     .locator("#myip")
     .filter({ hasText: /:\d+/ })
     .waitFor({ timeout: 20000 });
+  const local = page.locator("#local-card");
+  const platform = process.platform === "darwin" ? "Mac" : "Windows";
+  await expect(local.getByRole("img", { name: platform, exact: true })).toBeVisible();
+  await expect(local.locator(".presence")).toHaveText("온라인");
   await page.screenshot({ path: path.join(shots, "devices.png") });
   await page.getByRole("button", { name: "설정", exact: true }).click();
   const name = page.locator("input[name=name]");
   await name.fill("QA 전용 기기");
   await page.getByRole("button", { name: "변경 저장" }).click();
   await page.locator("#selfname").filter({ hasText: "QA 전용 기기" }).waitFor();
-  await page.getByRole("button", { name: "앱 정보 · 업데이트" }).click();
+  const sharing = page.getByLabel("클립보드 기록 수집 및 공유");
+  await expect(sharing).not.toBeChecked();
+  await sharing.check();
   const auto = page.getByLabel("새 버전 자동 확인");
   const interval = page.getByLabel("자동 확인 간격");
   await auto.check();
   await interval.selectOption("3");
+  await page.getByRole("button", { name: "변경 저장" }).click();
+  await expect.poll(() => page.evaluate(async () => (await window.vault.call("state")).settings.paused)).toBe(false);
   await expect.poll(() => page.evaluate(async () => (await window.vault.call("state")).settings.updateCheckIntervalHours)).toBe(3);
   await auto.uncheck();
   await expect(interval).toBeDisabled();
+  await page.getByRole("button", { name: "변경 저장" }).click();
   await expect.poll(() => page.evaluate(async () => (await window.vault.call("state")).settings.updates)).toBe(false);
+  await page.getByRole("button", { name: "앱 정보 · 업데이트" }).click();
   await app.evaluate(() => {
     globalThis.fetch = async () => new Response(null, { status: 404 });
   });
@@ -93,9 +103,10 @@ try {
   page = await app.firstWindow();
   await page.locator("#selfname").filter({ hasText: "QA 전용 기기" }).waitFor();
   await page.locator('aside [data-page="settings"]').click();
-  await page.getByRole("button", { name: "앱 정보 · 업데이트" }).click();
+  await expect(page.getByLabel("클립보드 기록 수집 및 공유")).toBeChecked();
   await expect(page.getByLabel("새 버전 자동 확인")).not.toBeChecked();
   await expect(page.getByLabel("자동 확인 간격")).toHaveValue("3");
+  await page.getByRole("button", { name: "앱 정보 · 업데이트" }).click();
   await expect(page.locator("#update-checked")).toHaveText(checked);
   assert.equal(await page.title(), "Sync Vault");
   console.log(

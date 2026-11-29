@@ -71,8 +71,7 @@ let quitting = false,
         id: string;
         name: string;
         code: string;
-        confirmed: boolean;
-        attempt?: string;
+        attempt: string;
       }
     | undefined,
   pair: AbortController | undefined;
@@ -80,10 +79,11 @@ let nextPrune = 0;
 let schedule: NodeJS.Timeout, uiTick: NodeJS.Timeout | undefined;
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 type RequestLink = { page: "devices" | "transfers"; id: string };
+type Navigation = RequestLink | { page: "settings" };
 const waiting = new Map<string, Notification | undefined>();
-let requested: RequestLink | undefined;
+let requested: Navigation | undefined;
 let openRequested = false;
-function navigateTo(link: RequestLink) {
+function navigateTo(link: Navigation) {
   requested = link;
   show();
   if (win && !win.webContents.isLoading() && !win.webContents.isCrashed()) {
@@ -286,7 +286,13 @@ async function initialize() {
   );
   if (process.platform === "win32") tray.on("click", show);
   const home = app.getPath("userData");
-  store = new Store(home, app.getPath("downloads"));
+  const qaProfile =
+    testHome ||
+    /^SyncVaultQA-[a-zA-Z0-9-]+$/.test(process.env.SYNC_VAULT_QA_STATION || "");
+  const downloads = qaProfile
+    ? path.join(home, "Downloads")
+    : app.getPath("downloads");
+  store = new Store(home, downloads);
   // Convert the previous Windows login entry when updating an enabled install.
   if (
     app.isPackaged &&
@@ -383,15 +389,21 @@ async function initialize() {
       if (thumb.length <= 24000) return thumb.toString("base64");
     },
   );
-  const qaProfile =
-    testHome ||
-    /^SyncVaultQA-[a-zA-Z0-9-]+$/.test(process.env.SYNC_VAULT_QA_STATION || "");
-  const shelf = new Shelf(
-    path.join(qaProfile ? home : app.getPath("home"), product, "공유"),
-    vaultKey,
-  );
+  const shareRoot = path.join(downloads, development ? "SyncVaultDev" : "SyncVault");
+  const receive = store.state.settings.receive;
+  let shelf = new Shelf(shareRoot, vaultKey);
   await history.init();
-  await shelf.init();
+  try {
+    await shelf.init(receive);
+  } catch (e) {
+    // Keep the previous shelf available when the Downloads location is unavailable or in use.
+    const previous = path.join(
+      qaProfile ? home : app.getPath("home"), product, "공유",
+    );
+    shelf = new Shelf(previous, vaultKey);
+    await shelf.init(receive);
+    notice = `공유 폴더로 ${previous} 경로를 사용합니다. ${shareRoot} 경로를 사용할 수 없습니다. ${msg(e)}`;
+  }
   clips = new Clips(
     tool,
     store,
@@ -557,14 +569,8 @@ function trayMenu() {
         },
       })),
       {
-        label: store.state.settings.paused
-          ? "클립보드 공유 재개"
-          : "클립보드 공유 일시 중지",
-        click: () => {
-          void command("settings", {
-            paused: !store.state.settings.paused,
-          }).catch((e) => note(msg(e)));
-        },
+        label: "설정 열기",
+        click: () => navigateTo({ page: "settings" }),
       },
       {
         label: "클립보드 이미지 PNG로 저장",
@@ -648,22 +654,25 @@ async function command(action: string, v: any): Promise<any> {
   }
   if (action === "pair") {
     if (pair) throw Error("기기 등록이 진행 중입니다.");
-    const endpoint = z
-      .object({ address: z.string(), port: z.number().int() })
+    const { id, ...endpoint } = z
+      .object({
+        address: z.string(),
+        port: z.number().int(),
+        id: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+      })
       .parse(v);
     const ctl = (pair = new AbortController());
     try {
-      const req = await lan.inspect(endpoint);
+      const req = await lan.inspect(endpoint, id);
       outbound = {
         id: req.id,
         name: req.name,
         code: req.code,
-        confirmed: false,
         attempt: req.attempt,
       };
       change();
       void lan
-        .register(endpoint, req, ctl.signal, () => !!outbound?.confirmed)
+        .register(endpoint, req, ctl.signal)
         .then(() => note("기기 연결을 완료했습니다."))
         .catch((e) => {
           if (!ctl.signal.aborted) note(msg(e));
@@ -679,12 +688,8 @@ async function command(action: string, v: any): Promise<any> {
     }
     return;
   }
-  if (action === "pair-confirm" || action === "pair-cancel") {
-    if (outbound && outbound.attempt === v) {
-      if (action === "pair-confirm") outbound.confirmed = true;
-      else pair?.abort();
-      change();
-    }
+  if (action === "pair-cancel") {
+    if (outbound && outbound.attempt === v) pair?.abort();
     return;
   }
   if (action === "approve") {

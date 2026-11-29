@@ -127,27 +127,28 @@
             ></label
           >
           <fieldset>
-            <legend>클립보드 기록</legend>
+            <legend>클립보드</legend>
+            <label><input type="checkbox" name="shareHistory" />클립보드 기록 수집 및 공유</label>
             <label
               ><input type="checkbox" name="text" />텍스트와 기본 서식</label
-            ><label><input type="checkbox" name="image" />이미지</label
-            ><label
-              ><input type="checkbox" name="paused" />기록 수집·공유 일시
-              중지</label
-            >
-          </fieldset>
-          <label
-            >이 기기에서 공유할 최근 기록 수<input
+            ><label><input type="checkbox" name="image" />이미지</label>
+            <label>이 기기에서 공유할 최근 기록 수<input
               type="number"
               min="1"
               max="50"
               required
               name="historyLimit"
-          /></label>
+            /></label>
+          </fieldset>
           <fieldset>
             <legend>앱</legend>
             <label><input type="checkbox" name="login" />로그인할 때 실행</label
             >
+          </fieldset>
+          <fieldset id="update-prefs" hidden>
+            <legend>업데이트</legend>
+            <label><input name="updates" type="checkbox" />새 버전 자동 확인</label>
+            <label>자동 확인 간격 <select name="updateCheckIntervalHours"></select></label>
           </fieldset>
           <div class="tools">
             <button class="primary">변경 저장</button
@@ -172,8 +173,6 @@
         <div id="update">
           <p id="dev-update" hidden>새 개발 설치본으로 갱신하세요.</p>
           <div id="stable-update" hidden>
-            <label><input id="auto-update" type="checkbox" />새 버전 자동 확인</label>
-            <label>자동 확인 간격 <select id="update-interval"></select></label>
             <small id="update-checked"></small>
             <p id="update-status" role="status"></p>
             <p id="update-notes" hidden></p>

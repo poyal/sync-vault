@@ -590,10 +590,10 @@ export class Lan {
       this.active.get(id)?.delete(c);
     }
   }
-  async inspect(endpoint: ShareEndpoint) {
+  async inspect(endpoint: ShareEndpoint, expectedId?: string) {
     validateEndpoint(endpoint);
     if (!this.server) throw Error("네트워크를 먼저 선택하세요.");
-    // Bootstrap reads the public certificate only. Registration requires visual verification on both machines.
+    // Pin this certificate for the request. The recipient compares the displayed codes.
     const remote = await new Promise<{ id: string; cert: string }>(
       (resolve, reject) => {
         const s = tls.connect(
@@ -620,6 +620,8 @@ export class Lan {
       },
     );
     if (remote.id === this.id) throw Error("현재 기기입니다.");
+    if (expectedId && remote.id !== expectedId)
+      throw Error("선택한 기기의 인증 정보가 바뀌었습니다. 주변 기기를 새로고침하세요.");
     const info = hello.parse(
       await shareRequest(
         this.keys,
@@ -646,7 +648,6 @@ export class Lan {
     endpoint: ShareEndpoint,
     req: Request,
     signal: AbortSignal,
-    confirmed = () => true,
   ) {
     const attempt = req.attempt;
     try {
@@ -661,7 +662,8 @@ export class Lan {
             JSON.stringify({
               ...this.publicInfo(),
               attempt,
-              confirmed: confirmed(),
+              // Starting the request is the sender's consent, including for older receivers.
+              confirmed: true,
             }),
           ),
           signal,
@@ -670,7 +672,6 @@ export class Lan {
           throw Error("상대 기기가 등록 요청을 거절했습니다.");
         if (r.status === "approved") {
           signal.throwIfAborted();
-          if (!confirmed()) throw Error("양쪽 화면에서 코드를 확인하세요.");
           this.trust(req);
           return;
         }

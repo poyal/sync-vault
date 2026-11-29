@@ -9,7 +9,7 @@ Windows 11 x64와 Apple Silicon Mac에서 같은 소스를 사용합니다. 릴�
 | 명령 | 확인하는 동작 |
 | --- | --- |
 | `npm ci`, `npm run check` | 타입, 파일·크기 경계, TLS 등록·해제, 양방향 전송, 체크포인트, 상태 복원, 서명된 업데이트 |
-| `npm run test:e2e` | 홈과 방에서 등록·거절·양쪽 코드 확인·선택 복사·폴더 가져오기·오류 복구·설정 초기화. 로그인 실행 인수로 숨김 시작, 30회 닫기·재실행, 감시 프로세스 재시작, 렌더러 충돌 복구, 종료·포트 반환 |
+| `npm run test:e2e` | 홈과 방에서 등록·거절·수신 기기의 수락·선택 복사·폴더 가져오기·오류 복구·설정 초기화. 로그인 실행 인수로 숨김 시작, 30회 닫기·재실행, 감시 프로세스 재시작, 렌더러 충돌 복구, 종료·포트 반환 |
 | `node tests/session-start.cjs` | 로그인 직후 화면이 잠겨 있거나 초기화 도중 잠금·해제가 바뀌는 순서를 재현합니다. 창 숨김과 실제 공유 조회 동작을 검사합니다. 이 시험은 OS 상태와 이벤트를 주입합니다. |
 | `npm run dist:dev` | 현재 OS용 개발 앱과 EXE 또는 DMG, 같은 폴더의 `installer.json` 생성 |
 | `npm run dev:delivery -- copy <installer.json> <새-전달-폴더>` | 설치 파일과 명세 복사, 복사 전후 SHA-256 대조. 다른 기기로 직접 복사한 경우 도착한 기기에서 `verify <installer.json>` 실행 |
@@ -17,8 +17,8 @@ Windows 11 x64와 Apple Silicon Mac에서 같은 소스를 사용합니다. 릴�
 | `npm run test:e2e:desktop` | Windows 제어기에서 양쪽 앱을 실행합니다. 페어링, 클립보드 기록과 명시적 복사, 폴더 탐색·가져오기, 원본 변경·중복·디스크 부족·접근 해제와 목록 응답 시간을 검사합니다. 디스크 부족은 Mac의 별도 시험 볼륨을 사용합니다. |
 | `npm run test:e2e:desktop -- --soak` | 양쪽 창을 숨기고 20분간 CPU와 메모리를 측정합니다. |
 | `npm run test:e2e:desktop -- --large` | 5 GiB를 절반에서 중단한 후 앱을 재시작하고 끝까지 이어받습니다. |
-| `node tests/native-tray.mjs` | Windows 알림 영역 또는 Mac 메뉴 막대의 실제 메뉴에서 공유 재개·중지·열기·종료. UI Automation 또는 macOS 손쉬운 사용 접근이 가능한 로그인 세션에서 실행 |
-| `node tests/native-tray.mjs --menu-callbacks` | 같은 설치본의 메뉴 항목에 연결된 네 명령을 호출하고 상태·창·프로세스 결과를 확인합니다. OS가 아이콘 클릭을 전달했는지는 위의 실메뉴 시험에서 판정합니다. |
+| `node tests/native-tray.mjs` | Windows 알림 영역 또는 Mac 메뉴 막대의 실제 메뉴에서 설정 열기·앱 열기·종료. UI Automation 또는 macOS 손쉬운 사용 접근이 가능한 로그인 세션에서 실행 |
+| `node tests/native-tray.mjs --menu-callbacks` | 같은 설치본의 메뉴 항목에 연결된 명령을 호출하고 상태·창·프로세스 결과를 확인합니다. OS가 아이콘 클릭을 전달했는지는 위의 실메뉴 시험에서 판정합니다. |
 | `node tests/installed-channels.mjs <정식실행파일> <개발실행파일>` | 정식판과 개발판을 전용 프로필로 동시에 실행합니다. 초기 수신 경로와 공유 설정, 양방향 직접 등록 거절, 개발판 업데이트 차단, 정식판 재실행 후 기기 ID·설정 보존을 확인합니다. |
 | `node tests/pull-upgrade.mjs <0.1.x-정식실행파일>` | 구버전에서 등록한 두 시험 프로필을 차례로 새 소스 빌드로 엽니다. 상대 버전 안내와 기기 ID·받은 자료 보존, 재등록 없는 전송을 검사합니다. 먼저 `npm run build`를 실행합니다. |
 | `npm run test:perf` | 같은 가져오기 시험에서 양방향 목록 p95를 기록합니다. [성능 기준](performance.md) 참조 |

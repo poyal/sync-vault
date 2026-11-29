@@ -22,7 +22,6 @@
     "actions": [
       "refresh",
       "pair",
-      "pair-confirm",
       "pair-cancel",
       "approve",
       "deny",
