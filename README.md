@@ -28,7 +28,7 @@
 
 | 요청을 보낸 컴퓨터 | 요청을 받은 컴퓨터 |
 | --- | --- |
-| ![같은 코드를 띄우고 상대의 수락을 기다리는 화면](docs/assets/pair-request.png) | ![코드를 확인하고 수락 또는 거절할 수 있는 화면](docs/assets/pair-accept.png) |
+| ![요청한 기기에서 같은 코드를 확인하는 버튼이 표시된 화면](docs/assets/pair-request.png) | ![코드를 확인하고 수락 또는 거절할 수 있는 화면](docs/assets/pair-accept.png) |
 
 [![Windows 홈에 이 기기와 등록한 Mac이 각각 온라인으로 표시된 화면](docs/assets/home.png)](docs/assets/home.png)
 
