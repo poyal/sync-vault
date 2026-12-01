@@ -161,12 +161,12 @@ export class Shelf {
       if (Date.now() - v.used > preparedLifetime) this.prepared.delete(k);
     let p = this.prepared.get(key);
     if (!p) {
-      if (this.prepared.size >= 32)
-        throw Error("준비 중인 요청이 많습니다. 잠시 뒤 다시 시도하세요.");
       const file = await this.resolve(item);
       guard();
       p = this.prepared.get(key);
       if (!p) {
+        if (this.prepared.size >= 32)
+          throw Error("준비 중인 요청이 많습니다. 잠시 뒤 다시 시도하세요.");
         const prep: Prepared = { item, used: Date.now() };
         this.prepared.set(key, prep);
         p = prep;

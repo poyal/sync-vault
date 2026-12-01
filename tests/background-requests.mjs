@@ -29,6 +29,7 @@ try {
   await b.app.evaluate(() => globalThis.qaNotices[0].emit("click"));
   await expect(b.page.locator("#pending")).toContainText(a.label);
   await b.page.locator('[data-action="approve"]').click();
+  await a.call("pair-confirm", (await a.state()).outbound.attempt);
   await pairing;
   await b.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
   const f = await fixture("sender/incoming.txt", "수신 승인 후 게시");

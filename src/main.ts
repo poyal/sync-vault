@@ -72,6 +72,7 @@ let quitting = false,
         name: string;
         code: string;
         attempt: string;
+        confirmed: boolean;
       }
     | undefined,
   pair: AbortController | undefined;
@@ -680,10 +681,12 @@ async function command(action: string, v: any): Promise<any> {
         name: req.name,
         code: req.code,
         attempt: req.attempt,
+        confirmed: false,
       };
       change();
       void lan
-        .register(endpoint, req, ctl.signal)
+        .register(endpoint, req, ctl.signal, () =>
+          outbound?.attempt === req.attempt && outbound.confirmed)
         .then(() => note("기기 연결을 완료했습니다."))
         .catch((e) => {
           if (!ctl.signal.aborted) note(msg(e));
@@ -697,6 +700,13 @@ async function command(action: string, v: any): Promise<any> {
       pair = undefined;
       throw e;
     }
+    return;
+  }
+  if (action === "pair-confirm") {
+    if (!outbound || outbound.attempt !== v || !pair || pair.signal.aborted)
+      throw Error("등록 요청이 변경되었습니다.");
+    outbound.confirmed = true;
+    change();
     return;
   }
   if (action === "pair-cancel") {

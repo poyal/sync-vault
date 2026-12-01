@@ -1,6 +1,6 @@
 import { History } from "../src/history";
 import { Shelf } from "../src/shelf";
-import { interruptedPull } from "../src/vault";
+import { interruptedPull, readManifest } from "../src/vault";
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
@@ -171,6 +171,27 @@ test("state survives restart, corruption uses the last complete backup", async (
   assert.notEqual(new Store(root, root).state.settings.name, "QA");
   assert.throws(() => writable("relative"));
 });
+test("recovering an older backup requires pairing again and repairs legacy clipboard clocks", async (t) => {
+  const root = await tmp(t);
+  const store = new Store(root, root);
+  const previous = {
+    ...store.state,
+    settings: { ...store.state.settings, name: "작업실" },
+    peers: [{ id: "former-peer" }],
+    observed: Number.MAX_SAFE_INTEGER,
+    stamp: { clock: Number.MAX_SAFE_INTEGER, origin: "old" },
+  };
+  await fs.writeFile(store.file + ".bak", JSON.stringify(previous));
+  await fs.writeFile(store.file, "{");
+  for (let restart = 0; restart < 2; restart++) {
+    const recovered = new Store(root, root).state;
+    assert.equal(recovered.settings.name, "작업실");
+    assert.deepEqual(recovered.peers, []);
+    assert.deepEqual(recovered.stamp, { clock: 0, origin: "" });
+    assert.equal("observed" in recovered, false);
+  }
+  assert.deepEqual(JSON.parse(await fs.readFile(store.file + ".bak", "utf8")).peers, []);
+});
 test("only safe portable file trees accepted; basic formatting and alpha image validation", () => {
   const id = randomUUID();
   const f = (name: string, dir = false) => ({
@@ -182,12 +203,16 @@ test("only safe portable file trees accepted; basic formatting and alpha image v
   assert.throws(() => validateOffer({ id, entries: [f("../x")] }));
   assert.throws(() => validateOffer({ id, entries: [f("a"), f("A")] }));
   assert.throws(() => validateOffer({ id, entries: [f("missing/y")] }));
-  assert.throws(() => validateOffer({ id, entries: [f("NUL.txt")] }));
+  for (const name of ["NUL.txt", "COM¹.txt", "lpt²", "CONOUT$", "aux .txt"])
+    assert.throws(() => validateOffer({ id, entries: [f(name)] }));
+  assert.equal(validateOffer({ id, entries: [f("COM10.txt")] }).entries.length, 1);
   assert.equal(
     cleanHTML('<table onclick="x"><tr><td>한글😀</td></tr></table>'),
     "<table><tr><td>한글😀</td></tr></table>",
   );
   assert.throws(() => checkedPng(Buffer.alloc(20)));
+  assert.equal(cleanHTML("x<a<b<!-- note"), "xab");
+  assert.equal(cleanHTML("<b>plain</b> 1 < 2"), "<b>plain</b> 1  2");
   assert.ok(newer({ clock: 2, origin: "a" }, { clock: 1, origin: "z" }));
   for (let versions = 0; versions < 8; versions++) {
     for (let a = 0; a < 3; a++)
@@ -224,6 +249,19 @@ test("portable offers accept 7,999 and 8,000 entries and reject excess or normal
   assert.throws(() =>
     validateOffer({ id, entries: [entry("é"), entry("e\u0301")] }),
   );
+});
+test("manifest pages validate entries before requesting the next offset and keep a stable total", async () => {
+  const entry = { name: "folder", dir: true, size: 0, hash: "" };
+  const child = { ...entry, name: "folder/child" };
+  const first = { entries: [entry], total: 2 };
+  const pages = [first, { entries: [child], total: 2 }];
+  assert.deepEqual(await readManifest(async offset => pages[offset]), [entry, child]);
+  await assert.rejects(readManifest(async offset => {
+    assert.equal(offset, 0);
+    return { entries: [{ ...entry, unexpected: true }], total: 2 };
+  }), /잘못된 원본 목록/);
+  await assert.rejects(readManifest(async offset =>
+    offset === 0 ? first : { entries: [child], total: 3 }), /변경/);
 });
 test("automatic file receipt enforces exact 32 MiB and 100-file boundaries before creating a job", async (t) => {
   const root = await tmp(t),
@@ -466,7 +504,7 @@ test("three independent TLS identities register, communicate in all six directio
         const controller = new AbortController();
         const expired = await a.inspect(endpoint);
         const first = a
-          .register(endpoint, expired, controller.signal)
+          .register(endpoint, expired, controller.signal, () => false)
           .catch(() => {});
         while (!b.pending.has(a.id))
           await new Promise((r) => setTimeout(r, 10));
@@ -478,12 +516,30 @@ test("three independent TLS identities register, communicate in all six directio
         controller.abort();
         await first;
       }
-      const p = a.register(endpoint, request, AbortSignal.timeout(15000));
+      let confirmed = false;
+      const p = a.register(endpoint, request, AbortSignal.timeout(15000), () => confirmed);
       for (let n = 0; !b.pending.has(a.id) && n < 100; n++)
         await new Promise((r) => setTimeout(r, 10));
       assert.equal(b.pending.get(a.id)?.code, request.code);
       b.approve(a.id);
+      await new Promise((r) => setTimeout(r, 600));
+      assert.equal(a.store.state.peers.some(peer => peer.id === b.id), false);
+      assert.equal(b.store.state.peers.some(peer => peer.id === a.id), false);
+      confirmed = true;
       await p;
+      await assert.rejects(
+        a.register(endpoint, request, AbortSignal.timeout(5000), () => false),
+        /코드를 먼저 확인/,
+      );
+      const originalStamp = { ...b.store.state.stamp };
+      const hello = await a.send(b.id, "/hello", { ...a.publicInfo(), clock: 42 }) as Record<string, unknown>;
+      assert.deepEqual(b.store.state.stamp, originalStamp);
+      assert.equal("observed" in b.store.state, false);
+      for (const field of ["locked", "accessSession", "accessSeq"]) {
+        assert.equal(field in b.publicInfo(), false);
+        assert.ok(field in hello, field);
+      }
+      assert.equal("clock" in hello, false);
     }
   for (const a of nodes)
     for (const b of nodes)
@@ -493,6 +549,8 @@ test("three independent TLS identities register, communicate in all six directio
       }
   assert.equal(received.size, 6);
   nodes[0].forget(nodes[1].id);
+  const backup = JSON.parse(await fs.readFile(nodes[0].store.file + ".bak", "utf8"));
+  assert.deepEqual(backup.peers.map((peer: {id: string}) => peer.id), [nodes[2].id]);
   await assert.rejects(
     nodes[1].send(nodes[0].id, "/clip", { text: "revoked" }),
   );
@@ -748,4 +806,10 @@ test("completed pulls release source slots and verify the original folder before
   await prepare("changed");
   await fs.writeFile(path.join(root, "원고", "새 파일"), "변경");
   await assert.rejects(shelf.release("peer", "changed", true, () => {}));
+  const freshId = (await shelf.list()).rows[0].id;
+  const requests = await Promise.allSettled(Array.from({ length: 33 }, (_, i) =>
+    shelf.manifest("peer", String(i), freshId, 0, () => {})));
+  assert.equal(requests.filter(r => r.status === "fulfilled").length, 32);
+  assert.match(requests.find(r => r.status === "rejected")!.reason.message, /준비 중인 요청/);
+  shelf.clear();
 });

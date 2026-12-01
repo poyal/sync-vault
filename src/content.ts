@@ -36,7 +36,10 @@ export function cleanHTML(input: string) {
       " ",
     ),
   );
-  return input.replace(/<!--[\s\S]*?(?:-->|$)|<[^>]*>|</g, (tag) => {
+  return input.replace(/<!--[\s\S]*?(?:-->|$)|<[^>]*(?:>|$)/g, (tag) => {
+    if (tag.startsWith("<!--")) return "";
+    // Consume an unterminated tail once, preserving text between stray brackets.
+    if (!tag.endsWith(">")) return tag.split("<!--", 1)[0].replaceAll("<", "");
     const m = /^<(\/?)\s*([a-z0-9]+)\b[^>]*>$/i.exec(tag);
     if (!m || !tags.has(m[2].toLowerCase())) return "";
     const name = m[2].toLowerCase();

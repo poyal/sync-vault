@@ -123,9 +123,8 @@ export class Clips {
       return;
     const stamp = {
       origin: this.id,
-      clock:
-        Math.max(this.store.state.stamp.clock, this.store.state.observed || 0) +
-        1,
+      clock: this.store.state.stamp.clock >= Number.MAX_SAFE_INTEGER - 2
+        ? 1 : this.store.state.stamp.clock + 1,
     };
     this.store.state.stamp = stamp;
     this.store.save();

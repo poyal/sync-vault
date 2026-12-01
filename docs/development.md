@@ -6,7 +6,7 @@ Windows 11 x64와 macOS 14 이상 Apple Silicon에서 각각 네이티브 도구
 
 | 플랫폼 | 준비할 도구 |
 | --- | --- |
-| 공통 | Git, Node.js, npm. 기존 릴리즈에서 사용한 조합은 Windows의 Node.js 26과 Mac의 arm64 Node.js 24입니다. |
+| 공통 | Git, npm, 보안 패치가 적용된 Node.js. 26.x에서는 26.13.1 이상, 24.x에서는 24.22.3 이상을 사용하세요. |
 | Windows x64 | Visual Studio C++ Build Tools의 x64 C++ 도구와 Windows SDK |
 | Apple Silicon Mac | Xcode Command Line Tools (`xcrun`, `clang++`) |
 
@@ -40,3 +40,5 @@ npm start
 ## 문서 갱신
 
 사용자에게 보이는 버튼, 기본 폴더 또는 동작이 바뀌면 루트 매뉴얼의 해당 절과 화면을 함께 갱신합니다. 화면 이미지는 시험용 기기와 예제 파일로 캡처해 `docs/assets/`에 둡니다. 버전별 설치·시험 결과는 `docs/verification/`에 기록하고 문서 안내에 연결합니다. [사용자 매뉴얼](../README.md) · [문서 안내](README.md)
+
+프로필의 주 상태 파일이 손상되면 백업에서 설정을 복구합니다. 백업이 기기 등록 해제보다 오래되었을 수 있으므로 두 컴퓨터에서 코드를 다시 확인해야 연결할 수 있습니다.

@@ -2,7 +2,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Lan } from "./lan";
-import { validateOffer, Receiver, chunkSize } from "./files";
+import { validateOffer, offerSchema, Receiver, chunkSize } from "./files";
 import type { History } from "./history";
 import type { Shelf } from "./shelf";
 import type { Store } from "./store";
@@ -31,6 +31,32 @@ const listSchema = z.object({
   rows: rowSchema.array().max(60),
   next: integer.nullable(),
 });
+const manifestPage = z.object({
+  entries: offerSchema.shape.entries.element.array().min(1),
+  total: z.number().int().min(1).max(8000),
+});
+export async function readManifest(fetchPage: (offset: number) => Promise<unknown>) {
+  const entries: Entry[] = [];
+  let total: number | undefined;
+  for (;;) {
+    const page = await fetchPage(entries.length);
+    if (!page || typeof page !== "object") throw Error("잘못된 원본 목록입니다.");
+    if ("preparing" in page && page.preparing === true && total === undefined) {
+      await wait(200);
+      continue;
+    }
+    // Reject oversized pages before traversing their entries.
+    if (!("entries" in page) || !Array.isArray(page.entries) || page.entries.length > 40)
+      throw Error("잘못된 원본 목록입니다.");
+    const parsed = manifestPage.safeParse(page);
+    if (!parsed.success) throw Error("잘못된 원본 목록입니다.");
+    total ??= parsed.data.total;
+    if (parsed.data.total !== total || entries.length + parsed.data.entries.length > total)
+      throw Error("원본 목록이 변경되었습니다.");
+    entries.push(...parsed.data.entries);
+    if (entries.length === total) return entries;
+  }
+}
 const clipList = z
   .array(
     z.object({
@@ -330,25 +356,7 @@ export class Vault {
     }
     p.state = "준비 중";
     this.changed();
-    const entries: Entry[] = [];
-    for (;;) {
-      const r = await req("manifest", { item: p.item, offset: entries.length });
-      if (r.preparing) {
-        await wait(200);
-        continue;
-      }
-      if (
-        !Array.isArray(r.entries) ||
-        !r.entries.length ||
-        r.entries.length > 40 ||
-        !Number.isInteger(r.total) ||
-        r.total > 8000
-      )
-        throw Error("잘못된 원본 목록입니다.");
-      entries.push(...r.entries);
-      if (entries.length === r.total) break;
-      if (entries.length > r.total) throw Error("원본 목록이 변경되었습니다.");
-    }
+    const entries = await readManifest(offset => req("manifest", { item: p.item, offset }));
     const offer = validateOffer({ id: p.id, entries });
     const rootName = p.name.normalize("NFC");
     if (offer.entries.some((e) => e.name.split("/")[0] !== rootName))

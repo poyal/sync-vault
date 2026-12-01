@@ -79,6 +79,7 @@ try {
       await d.page.locator("#endpoint").fill(process.env.SYNC_VAULT_QA_DIRECT);
       await d.page.locator("#connect button").click();
     }
+    await d.page.locator('[data-action="pair-confirm"]').click();
   } else {
     await wait(async () =>
       (await d.state()).pending.some((p) => p.name === remote),

@@ -8,14 +8,14 @@
 
 ## 설치하기
 
-두 컴퓨터에 각각 맞는 **0.2.6** 설치 파일을 받아 실행하세요.
+두 컴퓨터에 각각 맞는 **0.2.7** 설치 파일을 받아 실행하세요.
 
 | 컴퓨터 | 설치 파일 | 설치 방법 |
 | --- | --- | --- |
-| Windows 11 · Intel 또는 AMD x64 | [Windows 설치 파일 (.exe)](https://github.com/poyal/sync-vault/releases/download/v0.2.6/SyncVault-0.2.6-win-x64.exe) | EXE를 실행해 설치 위치를 선택하고 **Sync Vault**를 엽니다. |
-| macOS 14 이상 · Apple Silicon(M 시리즈) | [Mac 설치 파일 (.dmg)](https://github.com/poyal/sync-vault/releases/download/v0.2.6/SyncVault-0.2.6-mac-arm64.dmg) | DMG를 열고 **Sync Vault**를 **응용 프로그램** 폴더로 옮깁니다. Finder에서 설치 디스크를 추출한 뒤 응용 프로그램에서 실행합니다. |
+| Windows 11 · Intel 또는 AMD x64 | [Windows 설치 파일 (.exe)](https://github.com/poyal/sync-vault/releases/download/v0.2.7/SyncVault-0.2.7-win-x64.exe) | EXE를 실행해 설치 위치를 선택하고 **Sync Vault**를 엽니다. |
+| macOS 14 이상 · Apple Silicon(M 시리즈) | [Mac 설치 파일 (.dmg)](https://github.com/poyal/sync-vault/releases/download/v0.2.7/SyncVault-0.2.7-mac-arm64.dmg) | DMG를 열고 **Sync Vault**를 **응용 프로그램** 폴더로 옮깁니다. Finder에서 설치 디스크를 추출한 뒤 응용 프로그램에서 실행합니다. |
 
-처음 실행할 때 Windows는 확인되지 않은 게시자를, Mac은 확인되지 않은 개발자를 표시할 수 있습니다. 파일 이름과 SHA-256은 릴리즈 노트에서 확인할 수 있습니다. [0.2.6 릴리즈](https://github.com/poyal/sync-vault/releases/tag/v0.2.6)
+처음 실행할 때 Windows는 확인되지 않은 게시자를, Mac은 확인되지 않은 개발자를 표시할 수 있습니다. 파일 이름과 SHA-256은 릴리즈 노트에서 확인할 수 있습니다. [0.2.7 릴리즈](https://github.com/poyal/sync-vault/releases/tag/v0.2.7)
 
 <a id="pairing"></a>
 
@@ -23,7 +23,7 @@
 
 1. 두 컴퓨터를 같은 로컬 네트워크에 연결하고 양쪽에서 Sync Vault를 엽니다.
 2. **요청을 보낼 컴퓨터**에서 **홈 → 기기 연결**을 엽니다. **주변 기기**에서 상대 이름 옆의 **등록**을 누르고, 화면에 나타난 코드를 확인합니다.
-3. **요청을 받은 컴퓨터**에서 홈의 **코드 확인**을 누릅니다. 두 화면의 코드가 같으면 **받은 쪽에서 한 번만 수락**하세요. 그러면 양쪽 모두 등록됩니다. 요청은 5분 동안 유효합니다.
+3. **요청을 받은 컴퓨터**에서 홈의 **코드 확인**을 누릅니다. 두 화면에 같은 코드가 표시되는지 비교하세요. 보낸 쪽에서 **코드가 같아요**, 받은 쪽에서 **수락**을 누르면 양쪽 모두 등록됩니다. 요청은 5분 동안 유효합니다.
 4. **홈 → 등록한 기기**에 상대 이름과 **온라인** 표시가 나타나면 기기 이름을 눌러 공유 공간을 엽니다. 컴퓨터 모양 안의 Windows 또는 Apple 아이콘으로 운영체제를 구분할 수 있습니다.
 
 | 요청을 보낸 컴퓨터 | 요청을 받은 컴퓨터 |

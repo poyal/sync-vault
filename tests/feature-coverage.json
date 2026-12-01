@@ -24,6 +24,7 @@
       "refresh",
       "pair",
       "pair-cancel",
+      "pair-confirm",
       "approve",
       "deny",
       "forget"

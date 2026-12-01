@@ -39,7 +39,8 @@ function peerDetail(p) {
 }
 function pairing(p, out) {
   const controls = out
-    ? button("요청 취소", "pair-cancel", p.attempt)
+    ? (p.confirmed ? "" : button("코드가 같아요", "pair-confirm", p.attempt, "primary")) +
+      button("요청 취소", "pair-cancel", p.attempt)
     : (p.confirmed
         ? ""
         : '<button class="primary" data-action="approve" data-value="' +
@@ -57,7 +58,7 @@ function pairing(p, out) {
     esc(p.name) +
     "</strong><p>" +
     (out
-      ? "상대 기기의 수락을 기다리고 있습니다."
+      ? (p.confirmed ? "상대 기기의 수락을 기다리고 있습니다." : "상대 기기 화면과 코드가 같으면 확인하세요.")
       : p.confirmed
         ? "연결을 완료하는 중입니다."
         : "요청을 보낸 기기의 코드와 같으면 수락하세요.") +

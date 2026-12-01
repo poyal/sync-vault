@@ -1,6 +1,6 @@
 {
   "name": "sync-vault",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "syncVaultDevVersion": "0.2.1",
   "description": "개인 LAN 클립보드 및 파일 공유",
   "author": "Sync Vault",
@@ -30,12 +30,15 @@
     "@playwright/test": "1.63.0",
     "@types/node": "26.6.3",
     "bonjour-service": "1.4.4",
-    "electron": "44.10.0",
-    "electron-builder": "26.15.3",
+    "electron": "44.11.6",
+    "electron-builder": "26.18.0",
     "esbuild": "0.28.2",
     "reflect-metadata": "0.2.2",
     "zod": "4.6.7",
     "typescript": "7.0.2"
+  },
+  "overrides": {
+    "minimatch@>=7 <11.0.1": "11.0.10"
   },
   "build": {
     "appId": "io.syncvault.desktop",

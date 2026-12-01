@@ -47,7 +47,6 @@ export interface State {
   version: 1;
   // 1 has migrated the receive preference; 2 has also initialized the renamed share.
   downloadLayoutVersion?: 1 | 2;
-  observed?: number;
   settings: Settings;
   receiveVolume?: string;
   sealed: string;
@@ -97,6 +96,11 @@ export class Store {
           data.downloadLayoutVersion = 1;
         }
         data.updateCheck ??= 0;
+        // Old peers supplied an observed clock. Pull-based history uses a local clock.
+        delete data.observed;
+        const clock = data.stamp?.clock;
+        if (!Number.isSafeInteger(clock) || clock < 0 || clock >= Number.MAX_SAFE_INTEGER - 2)
+          data.stamp = { clock: 0, origin: "" };
         data.pulls ??= [];
         for (const p of data.pulls as Pull[]) {
           if (p.saving || ["완료", "취소"].includes(p.state)) continue;
@@ -117,12 +121,14 @@ export class Store {
         if (!fs.existsSync(this.file + ".bak") || /데이터 버전/.test(String(e)))
           throw e;
         this.state = load(this.file + ".bak");
+        // A backup, including one made by an older release, can predate revocation.
+        this.state.peers = [];
         fs.copyFileSync(this.file, this.file + ".broken-" + Date.now());
-        fs.copyFileSync(this.file + ".bak", this.file);
+        this.save({ replaceBackup: true });
       }
     }
   }
-  save() {
+  save({ replaceBackup = false } = {}) {
     const tmp = this.file + "." + randomUUID();
     const fd = fs.openSync(tmp, "wx", 0o600);
     try {
@@ -131,8 +137,8 @@ export class Store {
     } finally {
       fs.closeSync(fd);
     }
-    if (fs.existsSync(this.file)) {
-      fs.copyFileSync(this.file, this.file + ".bak.tmp");
+    if (replaceBackup || fs.existsSync(this.file)) {
+      fs.copyFileSync(replaceBackup ? tmp : this.file, this.file + ".bak.tmp");
       fs.renameSync(this.file + ".bak.tmp", this.file + ".bak");
     }
     fs.renameSync(tmp, this.file);

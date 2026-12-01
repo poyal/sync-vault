@@ -20,9 +20,9 @@ export const entryLimitMessage = "한 번에 가져올 수 있는 항목은 폴�
 export const safeName = (s: string) =>
   s.length > 0 &&
   s.length <= 180 &&
-  !/[<>:"\\|?*\u0000-\u001f]/.test(s) &&
+  !/[<>:"/\\|?*\u0000-\u001f]/.test(s) &&
   !/[. ]$/.test(s) &&
-  !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(s);
+  !/^(con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9¹²³]) *(?:\.|$)/i.test(s);
 export const offerSchema = z
   .object({
     id: z.string().regex(uuid),

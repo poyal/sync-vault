@@ -152,13 +152,17 @@ async function pair(a, b, me, other) {
     selector:
       '#pending [data-action="approve"][data-attempt="' + req.attempt + '"]',
   });
+  assert.equal((await a.call("state")).peers.length, 0);
+  await a.call("click", {
+    selector: '#outbound [data-action="pair-confirm"][data-value="' + out.attempt + '"]',
+  });
   await until(
     async () =>
       (await a.call("state")).peers.some((p) => p.online && p.compatible) &&
       (await b.call("state")).peers.some((p) => p.online && p.compatible),
     "연결",
   );
-  check("등록 거절·취소, 시도별 코드 일치, 받은 기기에서 수락하면 양쪽에 등록");
+  check("등록 거절·취소, 시도별 코드 일치, 양쪽에서 코드 확인 후 등록");
 }
 async function transfer(from, to, origin, name, text, dir = false) {
   await from.call("fixture", { name, text, dir });

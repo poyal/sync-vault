@@ -29,12 +29,6 @@ const hello = z.object({
   protocol: z.number().int(),
   features: z.array(z.string().max(16)).max(32),
   version: z.string().max(32),
-  clock: z
-    .number()
-    .int()
-    .nonnegative()
-    .max(Number.MAX_SAFE_INTEGER - 2)
-    .optional(),
 });
 export function compatible(version: number, remote: string[]) {
   return version === wireVersion
@@ -129,16 +123,11 @@ export class Lan {
   publicInfo() {
     return {
       os: process.platform,
-      ...this.access(),
       name: this.store.state.settings.name,
       port: this.port,
       protocol: wireVersion,
       features: ["vault", "return-channel"],
       version: this.version,
-      clock: Math.max(
-        this.store.state.stamp.clock,
-        this.store.state.observed || 0,
-      ),
     };
   }
   start() {
@@ -224,7 +213,7 @@ export class Lan {
         if (req.url === "/hello") {
           const info = hello.parse(await readJSON(req));
           this.record(remote.id, info, req.socket.remoteAddress!);
-          json(res, this.publicInfo());
+          json(res, { ...this.publicInfo(), ...this.access() });
           return;
         }
         const result = await this.route(remote.id, req.url || "", req);
@@ -467,8 +456,6 @@ export class Lan {
   private record(id: string, info: z.infer<typeof hello>, address: string) {
     const p = this.store.state.peers.find((p) => p.id === id);
     if (!p) return;
-    if (info.clock && info.clock > (this.store.state.observed || 0))
-      this.store.state.observed = info.clock;
     const endpoint = { address, port: info.port };
     validateEndpoint(endpoint);
     const changed =
@@ -507,7 +494,7 @@ export class Lan {
           endpoint,
           p.cert,
           "/hello",
-          Buffer.from(JSON.stringify(this.publicInfo())),
+          Buffer.from(JSON.stringify({ ...this.publicInfo(), ...this.access() })),
           AbortSignal.timeout(3500),
         ),
       );
@@ -593,7 +580,7 @@ export class Lan {
   async inspect(endpoint: ShareEndpoint, expectedId?: string) {
     validateEndpoint(endpoint);
     if (!this.server) throw Error("네트워크를 먼저 선택하세요.");
-    // Pin this certificate for the request. The recipient compares the displayed codes.
+    // Pin this certificate for the attempt whose code both users confirm.
     const remote = await new Promise<{ id: string; cert: string }>(
       (resolve, reject) => {
         const s = tls.connect(
@@ -648,11 +635,13 @@ export class Lan {
     endpoint: ShareEndpoint,
     req: Request,
     signal: AbortSignal,
+    confirmed: () => boolean,
   ) {
     const attempt = req.attempt;
     try {
       while (Date.now() < req.expires) {
         signal.throwIfAborted();
+        const localApproval = confirmed();
         const r: any = await shareRequest(
           this.keys,
           endpoint,
@@ -662,8 +651,7 @@ export class Lan {
             JSON.stringify({
               ...this.publicInfo(),
               attempt,
-              // Starting the request is the sender's consent, including for older receivers.
-              confirmed: true,
+              confirmed: localApproval,
             }),
           ),
           signal,
@@ -672,6 +660,9 @@ export class Lan {
           throw Error("상대 기기가 등록 요청을 거절했습니다.");
         if (r.status === "approved") {
           signal.throwIfAborted();
+          if (!localApproval || !confirmed())
+            throw Error("양쪽 화면에서 등록 코드를 먼저 확인하세요.");
+          if (Date.now() >= req.expires) throw Error("등록 요청이 만료되었습니다.");
           this.trust(req);
           return;
         }
@@ -739,7 +730,7 @@ export class Lan {
       ...this.store.state.incoming,
     ])
       if (j.peer === id && j.state !== "완료") j.state = "취소";
-    this.store.save();
+    this.store.save({ replaceBackup: true });
     this.online.delete(id);
     this.pending.delete(id);
     this.server?.trust(

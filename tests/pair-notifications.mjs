@@ -85,6 +85,7 @@ try {
     .locator('#pending [data-action="deny"][data-value="' + one.local.id + '"]')
     .click();
   await expect.poll(menuCount).toBe(1);
+  await second.call("pair-confirm", (await second.state()).outbound.attempt);
   await host.page
     .locator(
       '#pending [data-action="approve"][data-value="' + two.local.id + '"]',
@@ -112,6 +113,8 @@ try {
   await count(1);
   const request = (await pending())[0];
   await host.call("approve", { id: request.id, attempt: request.attempt });
+  await assert.rejects(first.call("pair-confirm", old.attempt), /변경/);
+  await first.call("pair-confirm", request.attempt);
   await wait(
     async () => (await host.state()).peers.filter((p) => p.online).length === 2,
   );
